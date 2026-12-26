@@ -97,12 +97,15 @@ public static class ToursEndpoints
                 ImageH = imageH,
                 ImageAlt = title,
                 Summary = summary,
-                Description = summary,
+                Description = string.IsNullOrWhiteSpace(request.Description) ? summary : request.Description.Trim(),
                 Highlights = (request.Highlights ?? [])
                     .Where(item => !string.IsNullOrWhiteSpace(item))
                     .Select(item => item.Trim())
                     .ToList(),
-                Included = [],
+                Included = (request.Included ?? [])
+                    .Where(item => !string.IsNullOrWhiteSpace(item))
+                    .Select(item => item.Trim())
+                    .ToList(),
                 Published = request.Published,
                 SortOrder = db.Tours.Any() ? db.Tours.Max(item => item.SortOrder) + 1 : 0,
             };
@@ -156,10 +159,21 @@ public static class ToursEndpoints
             }
             tour.Category = string.IsNullOrWhiteSpace(request.Category) ? tour.Category : request.Category.Trim();
             tour.Summary = (request.Summary ?? "").Trim();
+            if (request.Description is not null)
+            {
+                tour.Description = request.Description.Trim();
+            }
             tour.Highlights = (request.Highlights ?? [])
                 .Where(item => !string.IsNullOrWhiteSpace(item))
                 .Select(item => item.Trim())
                 .ToList();
+            if (request.Included is not null)
+            {
+                tour.Included = request.Included
+                    .Where(item => !string.IsNullOrWhiteSpace(item))
+                    .Select(item => item.Trim())
+                    .ToList();
+            }
             tour.Departures = departures;
             tour.Seats = departures
                 .Select((_, index) => index < seats.Count ? Math.Max(0, seats[index]) : 0)

@@ -22,7 +22,9 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
   const [location, setLocation] = useState(tour.location ?? "");
   const [category, setCategory] = useState(tour.category);
   const [summary, setSummary] = useState(tour.summary);
-  const [highlights, setHighlights] = useState([...tour.highlights]);
+  const [description, setDescription] = useState(tour.description ?? "");
+  const [highlights, setHighlights] = useState([...(tour.highlights ?? [])]);
+  const [included, setIncluded] = useState([...(tour.included ?? [])]);
   const [departures, setDepartures] = useState(
     tour.departures.map((date, index) => ({ date, seats: String(tour.seats[index] ?? 0) }))
   );
@@ -39,6 +41,14 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
 
   function removeHighlight(index) {
     setHighlights((list) => list.filter((_, i) => i !== index));
+  }
+
+  function updateIncluded(index, value) {
+    setIncluded((list) => list.map((item, i) => (i === index ? value : item)));
+  }
+
+  function removeIncluded(index) {
+    setIncluded((list) => list.filter((_, i) => i !== index));
   }
 
   function updateDeparture(index, field, value) {
@@ -91,7 +101,9 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
       location: location.trim(),
       category,
       summary: summary.trim(),
+      description: description.trim(),
       highlights: highlights.map((item) => item.trim()).filter(Boolean),
+      included: included.map((item) => item.trim()).filter(Boolean),
       departures: cleanDepartures.map((item) => item.date.trim()),
       seats: cleanDepartures.map((item) => Math.max(0, parseInt(item.seats, 10) || 0)),
       price: Math.max(0, parseInt(String(price).replace(/[^0-9]/g, ""), 10) || 0),
@@ -254,6 +266,18 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
               <Input id="tour-summary" value={summary} onChange={(event) => setSummary(event.target.value)} />
               <p className="text-xs text-muted-foreground">Shown on the tour card and in search results.</p>
             </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="tour-description">Long description</Label>
+              <textarea
+                id="tour-description"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                rows={4}
+                placeholder="Tell travellers more about this tour…"
+                className="flex min-h-[110px] w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none transition-[color,box-shadow] placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/15"
+              />
+              <p className="text-xs text-muted-foreground">Shown as the main text on the tour page.</p>
+            </div>
           </Card>
 
           <Card className="flex flex-col gap-4 p-5">
@@ -286,6 +310,43 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
               <Button variant="secondary" size="sm" onClick={() => setHighlights((list) => [...list, ""])}>
                 <Plus />
                 Add highlight
+              </Button>
+            </div>
+          </Card>
+
+          <Card className="flex flex-col gap-4 p-5">
+            <div className="flex flex-col gap-1">
+              <CardTitle>What’s included</CardTitle>
+              <p className="text-[13px] text-muted-foreground">Shown as the included list on the tour page.</p>
+            </div>
+            <div className="flex flex-col gap-3">
+              {included.map((item, index) => (
+                <div key={index} className="flex items-center gap-2.5">
+                  <Check className="size-4 shrink-0 text-primary" />
+                  <Input
+                    value={item}
+                    onChange={(event) => updateIncluded(index, event.target.value)}
+                    aria-label={`Included item ${index + 1}`}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0 text-muted-foreground hover:text-foreground"
+                    onClick={() => removeIncluded(index)}
+                    aria-label={`Remove included item ${index + 1}`}
+                  >
+                    <X />
+                  </Button>
+                </div>
+              ))}
+              {!included.length ? (
+                <p className="text-sm text-muted-foreground">No included items yet. Add one below.</p>
+              ) : null}
+            </div>
+            <div>
+              <Button variant="secondary" size="sm" onClick={() => setIncluded((list) => [...list, ""])}>
+                <Plus />
+                Add included item
               </Button>
             </div>
           </Card>
