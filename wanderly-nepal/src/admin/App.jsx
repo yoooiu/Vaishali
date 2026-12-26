@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CATEGORIES, sampleBookings, sampleTours } from "./data";
-import { adminLogin, adminLogout, createTour, fetchBookings, fetchTours, updateBookingStatus, updateTour } from "./api";
+import { adminLogin, adminLogout, createTour, fetchBookings, fetchTours, resolveApi, updateBookingStatus, updateTour, uploadTourImage } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { Overview } from "./pages/Overview";
 import { Bookings } from "./pages/Bookings";
@@ -57,7 +57,18 @@ export default function App() {
   const [connected, setConnected] = useState(false);
   const [toursConnected, setToursConnected] = useState(false);
   const [toast, setToast] = useState("");
+  const [apiSource, setApiSource] = useState("");
   const toastTimer = useRef(null);
+
+  useEffect(() => {
+    let alive = true;
+    resolveApi().then(({ source }) => {
+      if (alive) setApiSource(source);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -181,6 +192,21 @@ export default function App() {
     [showToast, token, endSession]
   );
 
+  const uploadImage = useCallback(
+    async (file) => {
+      try {
+        const result = await uploadTourImage(token, file);
+        return result.url;
+      } catch (error) {
+        if (error.status === 401) {
+          endSession("Your session ended. Log in again.");
+        }
+        throw error;
+      }
+    },
+    [token, endSession]
+  );
+
   const addTour = useCallback(
     async (newTour) => {
       try {
@@ -217,6 +243,7 @@ export default function App() {
         active={activeNav}
         counts={{ tours: tours.length, bookings: bookings.length }}
         connected={connected}
+        apiSource={apiSource}
         onInfo={showToast}
         onLogout={handleLogout}
       />
@@ -246,6 +273,7 @@ export default function App() {
             categories={CATEGORIES}
             connected={toursConnected}
             onSave={addTour}
+            onUpload={uploadImage}
             onInfo={showToast}
           />
         ) : null}
@@ -257,6 +285,7 @@ export default function App() {
             categories={CATEGORIES}
             connected={toursConnected}
             onSave={saveTour}
+            onUpload={uploadImage}
             onInfo={showToast}
           />
         ) : null}

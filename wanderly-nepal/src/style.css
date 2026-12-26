@@ -1234,9 +1234,19 @@ button {
 }
 
 .tour-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
   gap: 22px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding: 4px 2px 16px;
+  margin: -4px -2px -16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(23, 52, 45, 0.3) transparent;
+}
+.tour-grid .tour-card {
+  flex: 0 0 clamp(250px, 23%, 360px);
+  scroll-snap-align: start;
 }
 
 .tour-card {
@@ -3160,9 +3170,6 @@ dialog.modal[open] {
    Responsive
    ========================================================= */
 @media (max-width: 1120px) {
-  .tour-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .tour-card__media {
     aspect-ratio: 16 / 10;
   }
@@ -3610,8 +3617,10 @@ dialog.modal[open] {
     border-radius: 0;
   }
   .tour-grid {
-    grid-template-columns: 1fr;
     gap: 16px;
+  }
+  .tour-grid .tour-card {
+    flex-basis: clamp(240px, 80%, 340px);
   }
   .tour-card__media {
     aspect-ratio: 16 / 9;

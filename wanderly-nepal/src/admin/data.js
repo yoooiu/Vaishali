@@ -236,6 +236,17 @@ export const sampleBookings = [
 
 export const CATEGORIES = [...new Set(sampleTours.map((tour) => tour.category))];
 
+export const TOUR_IMAGE_OPTIONS = [
+  { label: "Pokhara Lakeside", image: "/images/pokhara-600.webp", path: "/images/pokhara-800.webp" },
+  { label: "Poon Hill", image: "/images/poonhill-600.webp", path: "/images/poonhill-800.webp" },
+  { label: "Kathmandu Heritage", image: "/images/kathmandu-600.webp", path: "/images/kathmandu-800.webp" },
+  { label: "Lumbini", image: "/images/lumbini-600.webp", path: "/images/lumbini-800.webp" },
+  { label: "Chitwan Jungle", image: "/images/chitwan-600.webp", path: "/images/chitwan-800.webp" },
+  { label: "Everest Base Camp", image: "/images/everest-600.webp", path: "/images/everest-800.webp" },
+  { label: "Nagarkot", image: "/images/nagarkot-600.webp", path: "/images/nagarkot-800.webp" },
+  { label: "Ilam Tea Hills", image: "/images/ilam-600.webp", path: "/images/ilam-800.webp" },
+];
+
 export const STATUS_META = {
   all: { label: "All bookings", badge: "neutral", dot: "bg-primary" },
   confirmed: { label: "Confirmed", badge: "success", dot: "bg-success" },

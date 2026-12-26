@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using VaishaliHolidays.Api.Data;
 using VaishaliHolidays.Api.Features.Admin;
 using VaishaliHolidays.Api.Features.Bookings;
@@ -38,6 +39,14 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseCors("Frontend");
+
+var uploadsRoot = Path.Combine(app.Environment.ContentRootPath, "wwwroot", "uploads");
+Directory.CreateDirectory(uploadsRoot);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(uploadsRoot),
+    RequestPath = "/uploads",
+});
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 app.MapAdminAuthEndpoints();

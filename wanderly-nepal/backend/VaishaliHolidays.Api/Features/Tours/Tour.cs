@@ -39,7 +39,8 @@ public record UpdateTourRequest(
     int Days,
     int Group,
     bool Published,
-    string? Location = null);
+    string? Location = null,
+    string? Image = null);
 
 public record CreateTourRequest(
     string Title,
@@ -52,4 +53,5 @@ public record CreateTourRequest(
     decimal Price,
     int Days,
     int Group,
-    bool Published);
+    bool Published,
+    string? Image = null);

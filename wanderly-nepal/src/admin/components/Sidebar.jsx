@@ -15,7 +15,21 @@ function Brand() {
   );
 }
 
-export function Sidebar({ active, counts, connected, onInfo, onLogout }) {
+export function Sidebar({ active, counts, connected, apiSource, onInfo, onLogout }) {
+  const sourceLabel = !connected
+    ? "Sample data"
+    : apiSource === "local"
+      ? "Local SQL Server"
+      : apiSource === "online"
+        ? "Online SQL Server"
+        : "SQL Server";
+  const sourceNote = !connected
+    ? "Backend not reachable. Showing sample data."
+    : apiSource === "local"
+      ? "Using 7RU7H\\SQLServer on this computer."
+      : apiSource === "online"
+        ? "Using the online database."
+        : "Bookings load from the .NET backend.";
   const mainItems = [
     { key: "overview", label: "Overview", icon: Home, href: "#/overview" },
     { key: "tours", label: "Tours", icon: MapPin, href: "#/tours/pokhara-lakeside", count: counts.tours },
@@ -94,10 +108,8 @@ export function Sidebar({ active, counts, connected, onInfo, onLogout }) {
         <ul className="flex flex-col gap-1">{secondaryItems.map(renderItem)}</ul>
         <div className="flex-1" />
         <div className="rounded-[10px] bg-background p-3">
-          <p className="text-sm font-semibold">{connected ? "SQL Server" : "Sample data"}</p>
-          <p className="text-xs text-muted-foreground">
-            {connected ? "Bookings load from the .NET backend." : "Backend not reachable. Showing sample data."}
-          </p>
+          <p className="text-sm font-semibold">{sourceLabel}</p>
+          <p className="text-xs text-muted-foreground">{sourceNote}</p>
         </div>
         <div className="h-px w-full bg-border" />
         <div className="flex items-center gap-2.5 px-1">

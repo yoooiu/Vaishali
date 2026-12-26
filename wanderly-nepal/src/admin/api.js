@@ -1,14 +1,41 @@
 const LIVE_API_BASE = "https://aquanepal-demo.runasp.net";
-const API_BASE = (
-  import.meta.env.VITE_API_BASE ??
-  (window.location.protocol === "https:" ? LIVE_API_BASE : "http://127.0.0.1:5080")
-).replace(/\/$/, "");
+const LOCAL_API_BASE = "http://127.0.0.1:5080";
+
+let apiPromise = null;
+
+async function pickApi() {
+  const override = import.meta.env.VITE_API_BASE;
+  if (override) return { base: override.replace(/\/$/, ""), source: "custom" };
+  if (window.location.protocol !== "https:") return { base: LOCAL_API_BASE, source: "local" };
+
+  // Hosted (HTTPS) page: use the local API when it runs on this computer.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1200);
+  try {
+    const response = await fetch(`${LOCAL_API_BASE}/api/health`, {
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (response.ok) return { base: LOCAL_API_BASE, source: "local" };
+  } catch {
+    // Local API is not running here. Use the online API.
+  } finally {
+    clearTimeout(timer);
+  }
+  return { base: LIVE_API_BASE, source: "online" };
+}
+
+export function resolveApi() {
+  if (!apiPromise) apiPromise = pickApi();
+  return apiPromise;
+}
 
 async function request(path, { token, ...options } = {}) {
+  const { base } = await resolveApi();
   const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(`${API_BASE}${path}`, { headers, ...options });
+  const response = await fetch(`${base}${path}`, { headers, ...options });
 
   if (!response.ok) {
     let message = `Backend error (${response.status})`;
@@ -54,6 +81,35 @@ export function fetchTours(token) {
   return request("/api/tours", { token });
 }
 
+export async function uploadTourImage(token, file) {
+  const { base } = await resolveApi();
+  const form = new FormData();
+  form.append("file", file);
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${base}/api/admin/uploads`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
+
+  if (!response.ok) {
+    let message = `Upload error (${response.status})`;
+    try {
+      const body = await response.json();
+      if (body?.error) message = body.error;
+    } catch {
+      // Keep the default message if the body is not JSON.
+    }
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+
+  return response.json();
+}
+
 export function createTour(token, tour) {
   return request("/api/tours", {
     method: "POST",
@@ -70,6 +126,7 @@ export function createTour(token, tour) {
       days: tour.days,
       group: tour.group,
       published: tour.published,
+      image: tour.image || undefined,
     }),
   });
 }
@@ -90,6 +147,7 @@ export function updateTour(token, id, tour) {
       days: tour.days,
       group: tour.group,
       published: tour.published,
+      image: tour.image || undefined,
     }),
   });
 }

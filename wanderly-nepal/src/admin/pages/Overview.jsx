@@ -264,7 +264,7 @@ export function Overview({ tours, bookings, connected, onInfo }) {
 
         <p className="text-[13px] text-muted-foreground">
           {connected
-            ? "Live bookings from the SQL Server backend. Tour edits stay in this tab."
+            ? "Live data from the SQL Server backend. Edits save to the database."
             : "Backend not reachable — showing sample data. Start the API to load real bookings."}
         </p>
       </main>

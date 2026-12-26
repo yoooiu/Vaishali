@@ -3,10 +3,35 @@
    ========================================================= */
 
 const LIVE_API_BASE = 'https://aquanepal-demo.runasp.net';
-const API_BASE = (
-  import.meta.env.VITE_API_BASE ??
-  (window.location.protocol === 'https:' ? LIVE_API_BASE : 'http://127.0.0.1:5080')
-).replace(/\/$/, '');
+const LOCAL_API_BASE = 'http://127.0.0.1:5080';
+let apiBasePromise = null;
+
+function resolveApiBase() {
+  if (!apiBasePromise) {
+    apiBasePromise = (async () => {
+      const override = import.meta.env.VITE_API_BASE;
+      if (override) return override.replace(/\/$/, '');
+      if (window.location.protocol !== 'https:') return LOCAL_API_BASE;
+
+      // Hosted (HTTPS) page: use the local API when it runs on this computer.
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1200);
+      try {
+        const response = await fetch(`${LOCAL_API_BASE}/api/health`, {
+          signal: controller.signal,
+          cache: 'no-store',
+        });
+        if (response.ok) return LOCAL_API_BASE;
+      } catch {
+        // Local API is not running here. Use the online API.
+      } finally {
+        clearTimeout(timer);
+      }
+      return LIVE_API_BASE;
+    })();
+  }
+  return apiBasePromise;
+}
 
 let tours = [
   {
@@ -1170,17 +1195,21 @@ tourModalContent.addEventListener('submit', (event) => {
 
   window.open(bookingWhatsAppUrl(bookingMessage(tour, data)), '_blank', 'noopener');
 
-  fetch(`${API_BASE}/api/bookings`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      guest: (data.name || '').trim(),
-      tourId: tour.id,
-      departure: data.departure,
-      guests: travelers,
-      total: tour.price * travelers,
-    }),
-  }).catch(() => {});
+  resolveApiBase()
+    .then((base) =>
+      fetch(`${base}/api/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          guest: (data.name || '').trim(),
+          tourId: tour.id,
+          departure: data.departure,
+          guests: travelers,
+          total: tour.price * travelers,
+        }),
+      })
+    )
+    .catch(() => {});
 
   window.setTimeout(() => showBookingSuccess(tour, data), 650);
 });
@@ -1320,7 +1349,8 @@ function initStatCounters() {
 
 async function loadToursFromAPI() {
   try {
-    const response = await fetch(`${API_BASE}/api/tours`);
+    const base = await resolveApiBase();
+    const response = await fetch(`${base}/api/tours`);
     if (!response.ok) return;
     const list = await response.json();
     tours = list.filter((tour) => tour.published !== false).map(prepareTour);

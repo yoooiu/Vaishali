@@ -134,5 +134,42 @@ public static class AdminAuthEndpoints
 
         group.MapGet("/me", () => Results.Ok(new { admin = true }))
             .AddEndpointFilter<AdminOnlyFilter>();
+
+        group.MapPost("/uploads", async (IFormFile file, IWebHostEnvironment env, HttpContext http) =>
+        {
+            if (file is null || file.Length == 0)
+            {
+                return Results.BadRequest(new { error = "Choose an image file." });
+            }
+            if (file.Length > 5 * 1024 * 1024)
+            {
+                return Results.BadRequest(new { error = "Image must be 5 MB or smaller." });
+            }
+
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp" or ".gif"))
+            {
+                return Results.BadRequest(new { error = "Use a JPG, PNG, WEBP or GIF image." });
+            }
+
+            var uploadsRoot = Path.Combine(env.ContentRootPath, "wwwroot", "uploads");
+            Directory.CreateDirectory(uploadsRoot);
+            var fileName = $"{Guid.NewGuid():N}{extension}";
+            await using (var stream = File.Create(Path.Combine(uploadsRoot, fileName)))
+            {
+                await file.CopyToAsync(stream);
+            }
+
+            var scheme = http.Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? http.Request.Scheme;
+            var host = http.Request.Host.Host;
+            if (scheme == "http" && host != "127.0.0.1" && host != "localhost")
+            {
+                scheme = "https";
+            }
+            var url = $"{scheme}://{http.Request.Host}/uploads/{fileName}";
+            return Results.Ok(new { url });
+        })
+            .AddEndpointFilter<AdminOnlyFilter>()
+            .DisableAntiforgery();
     }
 }

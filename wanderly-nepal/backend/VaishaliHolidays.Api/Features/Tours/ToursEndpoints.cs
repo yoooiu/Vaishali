@@ -55,7 +55,24 @@ public static class ToursEndpoints
                 .Select(date => date.Trim())
                 .ToList();
             var seats = request.Seats ?? [];
-            var image = DefaultImage(category);
+            var defaultImage = DefaultImage(category);
+            var imagePath = defaultImage.Path;
+            var imageLarge = defaultImage.LargePath;
+            var imageW = defaultImage.W;
+            var imageH = defaultImage.H;
+            if (!string.IsNullOrWhiteSpace(request.Image))
+            {
+                var customImage = request.Image.Trim();
+                if (customImage.Length > 300)
+                {
+                    return Results.BadRequest(new { error = "Image link is too long." });
+                }
+                var paths = ImagePaths(customImage);
+                imagePath = paths.Path;
+                imageLarge = paths.LargePath;
+                imageW = 800;
+                imageH = 533;
+            }
 
             var tour = new Tour
             {
@@ -74,10 +91,10 @@ public static class ToursEndpoints
                     .Select((_, index) => index < seats.Count ? Math.Max(0, seats[index]) : 0)
                     .ToList(),
                 Months = MonthsFrom(departures),
-                Image = image.Path,
-                ImageLarge = image.LargePath,
-                ImageW = image.W,
-                ImageH = image.H,
+                Image = imagePath,
+                ImageLarge = imageLarge,
+                ImageW = imageW,
+                ImageH = imageH,
                 ImageAlt = title,
                 Summary = summary,
                 Description = summary,
@@ -118,6 +135,20 @@ public static class ToursEndpoints
                 .ToList();
             var seats = request.Seats ?? [];
 
+            if (!string.IsNullOrWhiteSpace(request.Image))
+            {
+                var customImage = request.Image.Trim();
+                if (customImage.Length > 300)
+                {
+                    return Results.BadRequest(new { error = "Image link is too long." });
+                }
+                var paths = ImagePaths(customImage);
+                tour.Image = paths.Path;
+                tour.ImageLarge = paths.LargePath;
+                tour.ImageW = 800;
+                tour.ImageH = 533;
+            }
+
             tour.Title = request.Title.Trim();
             if (!string.IsNullOrWhiteSpace(request.Location))
             {
@@ -140,6 +171,20 @@ public static class ToursEndpoints
 
             await db.SaveChangesAsync();
             return Results.Ok(tour);
+        })
+            .AddEndpointFilter<AdminOnlyFilter>();
+
+        group.MapDelete("/{id}", async (string id, AppDbContext db) =>
+        {
+            var tour = await db.Tours.FindAsync(id);
+            if (tour is null)
+            {
+                return Results.NotFound();
+            }
+
+            db.Tours.Remove(tour);
+            await db.SaveChangesAsync();
+            return Results.NoContent();
         })
             .AddEndpointFilter<AdminOnlyFilter>();
     }
@@ -183,6 +228,10 @@ public static class ToursEndpoints
 
         return months.Count > 0 ? months.OrderBy(month => month).ToList() : Enumerable.Range(1, 12).ToList();
     }
+
+    private static (string Path, string LargePath) ImagePaths(string image) => image.EndsWith("-800.webp", StringComparison.OrdinalIgnoreCase)
+        ? (image[..^"-800.webp".Length] + "-600.webp", image)
+        : (image, image);
 
     private static (string Path, string LargePath, int W, int H) DefaultImage(string category) => category switch
     {
