@@ -1,0 +1,47 @@
+using Microsoft.EntityFrameworkCore;
+using VaishaliHolidays.Api.Data;
+using VaishaliHolidays.Api.Features.Admin;
+using VaishaliHolidays.Api.Features.Bookings;
+using VaishaliHolidays.Api.Features.Tours;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection("Admin"));
+builder.Services.AddSingleton<AdminTokenService>();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Frontend", policy =>
+    {
+        policy
+            .WithOrigins(
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+                "https://aquanepal-demo.runasp.net",
+                "https://wanderly-nepal-h5c8uw.freebuff.site")
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+    BookingSeed.Seed(db);
+    TourSeed.Seed(db);
+}
+
+app.UseCors("Frontend");
+
+app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
+app.MapAdminAuthEndpoints();
+app.MapBookingsEndpoints();
+app.MapToursEndpoints();
+
+app.Run();
