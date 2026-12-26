@@ -189,7 +189,15 @@
             </div>
           </div>
 
-          <div class="tour-grid" id="tour-grid"></div>
+          <div class="tour-scroller">
+            <button class="tour-scroller__arrow tour-scroller__arrow--prev" id="tour-prev" type="button" aria-label="Scroll tours left" aria-controls="tour-grid" hidden>
+              <svg class="icon" aria-hidden="true" style="transform: rotate(180deg)"><use href="#icon-arrow" /></svg>
+            </button>
+            <div class="tour-grid" id="tour-grid"></div>
+            <button class="tour-scroller__arrow tour-scroller__arrow--next" id="tour-next" type="button" aria-label="Scroll tours right" aria-controls="tour-grid" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
+            </button>
+          </div>
 
           <div class="empty-state" id="empty-state" hidden>
             <span class="empty-state__icon"><svg class="icon" aria-hidden="true"><use href="#icon-compass" /></svg></span>

@@ -409,6 +409,8 @@ const header = document.getElementById('site-header');
 const nav = document.getElementById('primary-nav');
 const navToggle = document.getElementById('nav-toggle');
 const tourGrid = document.getElementById('tour-grid');
+const tourPrevBtn = document.getElementById('tour-prev');
+const tourNextBtn = document.getElementById('tour-next');
 const filtersEl = document.getElementById('filters');
 const resultsCount = document.getElementById('results-count');
 const clearFiltersBtn = document.getElementById('clear-filters');
@@ -578,6 +580,7 @@ function renderTours() {
   tourGrid.innerHTML = filtered.map((tour, index) => tourCardTemplate(tour, index)).join('');
   tourGrid.hidden = filtered.length === 0;
   emptyState.hidden = filtered.length > 0;
+  window.requestAnimationFrame(updateTourNav);
   clearFiltersBtn.hidden = !active;
 
   if (filtered.length === 0) {
@@ -1074,6 +1077,32 @@ if ('IntersectionObserver' in window) {
 }
 
 /* Tour grid */
+function updateTourNav() {
+  if (!tourPrevBtn || !tourNextBtn) return;
+  const scrollable = !tourGrid.hidden && tourGrid.scrollWidth > tourGrid.clientWidth + 1;
+  tourPrevBtn.hidden = !scrollable;
+  tourNextBtn.hidden = !scrollable;
+  if (!scrollable) return;
+  const maxScroll = tourGrid.scrollWidth - tourGrid.clientWidth;
+  tourPrevBtn.disabled = tourGrid.scrollLeft <= 1;
+  tourNextBtn.disabled = tourGrid.scrollLeft >= maxScroll - 1;
+}
+
+function scrollTours(direction) {
+  const card = tourGrid.querySelector('.tour-card');
+  const gap = parseFloat(getComputedStyle(tourGrid).columnGap) || 0;
+  const step = (card ? card.getBoundingClientRect().width : tourGrid.clientWidth * 0.8) + gap;
+  tourGrid.scrollBy({
+    left: direction * step,
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  });
+}
+
+if (tourPrevBtn) tourPrevBtn.addEventListener('click', () => scrollTours(-1));
+if (tourNextBtn) tourNextBtn.addEventListener('click', () => scrollTours(1));
+tourGrid.addEventListener('scroll', updateTourNav, { passive: true });
+window.addEventListener('resize', updateTourNav);
+
 tourGrid.addEventListener('click', (event) => {
   const saveBtn = event.target.closest('[data-save]');
   if (saveBtn) {
@@ -1367,4 +1396,5 @@ async function loadToursFromAPI() {
 initStatCounters();
 updateSavedUI();
 renderTours();
+updateTourNav();
 loadToursFromAPI();

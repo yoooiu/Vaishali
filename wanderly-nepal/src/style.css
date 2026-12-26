@@ -1233,6 +1233,9 @@ button {
   cursor: pointer;
 }
 
+.tour-scroller {
+  position: relative;
+}
 .tour-grid {
   display: flex;
   flex-wrap: nowrap;
@@ -1243,6 +1246,44 @@ button {
   margin: -4px -2px -16px;
   scrollbar-width: thin;
   scrollbar-color: rgba(23, 52, 45, 0.3) transparent;
+}
+.tour-scroller__arrow {
+  position: absolute;
+  top: 44%;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid rgba(23, 52, 45, 0.14);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 12px 28px -14px rgba(23, 52, 45, 0.5);
+  color: var(--ink);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background-color 0.22s ease, color 0.22s ease, opacity 0.22s ease, transform 0.22s ease;
+}
+.tour-scroller__arrow:hover:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+  transform: translateY(-50%) scale(1.06);
+}
+.tour-scroller__arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.tour-scroller__arrow .icon {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2.1;
+}
+.tour-scroller__arrow--prev {
+  left: -18px;
+}
+.tour-scroller__arrow--next {
+  right: -18px;
 }
 .tour-grid .tour-card {
   flex: 0 0 clamp(250px, 23%, 360px);
@@ -3621,6 +3662,16 @@ dialog.modal[open] {
   }
   .tour-grid .tour-card {
     flex-basis: clamp(240px, 80%, 340px);
+  }
+  .tour-scroller__arrow {
+    width: 40px;
+    height: 40px;
+  }
+  .tour-scroller__arrow--prev {
+    left: -8px;
+  }
+  .tour-scroller__arrow--next {
+    right: -8px;
   }
   .tour-card__media {
     aspect-ratio: 16 / 9;
