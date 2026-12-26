@@ -5,6 +5,7 @@ import { Sidebar } from "./components/Sidebar";
 import { Overview } from "./pages/Overview";
 import { Bookings } from "./pages/Bookings";
 import { TourDetails } from "./pages/TourDetails";
+import { Tours } from "./pages/Tours";
 import { EditTour } from "./pages/EditTour";
 import { Login } from "./pages/Login";
 
@@ -30,6 +31,7 @@ function parseRoute() {
   const parts = raw.split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "bookings") return { name: "bookings" };
   if (parts[0] === "tours" && parts[1] === "new") return { name: "new" };
+  if (parts[0] === "tours" && !parts[1]) return { name: "tours" };
   if (parts[0] === "tours" && parts[1]) {
     return parts[2] === "edit"
       ? { name: "edit", tourId: parts[1] }
@@ -235,7 +237,7 @@ export default function App() {
 
   let activeNav = "overview";
   if (route.name === "bookings") activeNav = "bookings";
-  if (route.name === "tour" || route.name === "edit" || route.name === "new") activeNav = "tours";
+  if (route.name === "tours" || route.name === "tour" || route.name === "edit" || route.name === "new") activeNav = "tours";
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground lg:flex-row">
@@ -261,6 +263,10 @@ export default function App() {
             onStatusChange={changeBookingStatus}
             onInfo={showToast}
           />
+        ) : null}
+
+        {route.name === "tours" ? (
+          <Tours tours={tours} bookings={bookings} connected={connected} onInfo={showToast} />
         ) : null}
 
         {route.name === "tour" ? <TourDetails tour={activeTour} bookings={bookings} /> : null}

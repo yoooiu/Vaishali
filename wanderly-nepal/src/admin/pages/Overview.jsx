@@ -176,9 +176,8 @@ export function Overview({ tours, bookings, connected, onInfo }) {
               </CardDescription>
             </div>
             <Button variant="secondary" size="sm" asChild>
-              <a href={`#/tours/${tours[0]?.id ?? "pokhara-lakeside"}`}>
+              <a href="#/tours">
                 View all tours
-                <span className="sr-only"> (opens the first tour)</span>
               </a>
             </Button>
           </div>

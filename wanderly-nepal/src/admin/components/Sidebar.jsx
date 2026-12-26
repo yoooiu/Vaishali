@@ -32,7 +32,7 @@ export function Sidebar({ active, counts, connected, apiSource, onInfo, onLogout
         : "Bookings load from the .NET backend.";
   const mainItems = [
     { key: "overview", label: "Overview", icon: Home, href: "#/overview" },
-    { key: "tours", label: "Tours", icon: MapPin, href: "#/tours/pokhara-lakeside", count: counts.tours },
+    { key: "tours", label: "Tours", icon: MapPin, href: "#/tours", count: counts.tours },
     { key: "bookings", label: "Bookings", icon: Calendar, href: "#/bookings", count: counts.bookings },
     {
       key: "enquiries",

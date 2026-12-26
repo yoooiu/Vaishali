@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, Check, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2 } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
@@ -22,9 +22,9 @@ export function TourDetails({ tour, bookings }) {
         <PageHeader title="Tour not found" subtitle="This sample tour does not exist." />
         <main className="px-6 pt-6 pb-10 lg:px-8">
           <Card className="p-6">
-            <p className="text-sm text-muted-foreground">Pick a tour from the Overview page.</p>
+            <p className="text-sm text-muted-foreground">Pick a tour from the Tours page.</p>
             <Button variant="secondary" size="sm" className="mt-4" asChild>
-              <a href="#/overview">Back to Overview</a>
+              <a href="#/tours">Back to Tours</a>
             </Button>
           </Card>
         </main>
@@ -42,6 +42,12 @@ export function TourDetails({ tour, bookings }) {
         title={tour.title}
         subtitle={`Tour details · ${tour.category} · ${tour.published ? "Published" : "Draft"}`}
       >
+        <Button variant="secondary" asChild>
+          <a href="#/tours">
+            <ArrowLeft />
+            All tours
+          </a>
+        </Button>
         <Button variant="secondary" asChild>
           <a href="./index.html" target="_blank" rel="noreferrer">
             Preview on site
