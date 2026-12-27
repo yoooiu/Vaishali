@@ -51,6 +51,9 @@ export default {
     headers.set("X-Frame-Options", "DENY");
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    if (isAdminPath(pathname)) {
+      headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
 
     // Hashed assets never change, so browsers can keep them for a year.
     // Images change rarely, so keep them for 30 days.
