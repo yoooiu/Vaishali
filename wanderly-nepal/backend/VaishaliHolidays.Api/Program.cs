@@ -12,6 +12,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection("Admin"));
 builder.Services.AddSingleton<AdminTokenService>();
+builder.Services.AddSingleton<LoginThrottle>();
 
 builder.Services.AddCors(options =>
 {
@@ -37,6 +38,15 @@ using (var scope = app.Services.CreateScope())
     BookingSeed.Seed(db);
     TourSeed.Seed(db);
 }
+
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    await next();
+});
 
 app.UseCors("Frontend");
 

@@ -84,6 +84,84 @@ public class AdminTokenService(IOptions<AdminOptions> options)
     }
 }
 
+public sealed class LoginThrottle
+{
+    private const int MaxFailures = 5;
+    private static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan LockTime = TimeSpan.FromMinutes(10);
+    private readonly Dictionary<string, Attempt> _attempts = new();
+    private readonly object _gate = new();
+
+    public int LockedSeconds(string key)
+    {
+        lock (_gate)
+        {
+            if (!_attempts.TryGetValue(key, out var attempt))
+            {
+                return 0;
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            if (attempt.LockedUntil > now)
+            {
+                return (int)Math.Ceiling((attempt.LockedUntil - now).TotalSeconds);
+            }
+
+            if (now - attempt.WindowStart >= Window ||
+                (attempt.LockedUntil != default && now >= attempt.LockedUntil))
+            {
+                _attempts.Remove(key);
+            }
+
+            return 0;
+        }
+    }
+
+    public void RecordFailure(string key)
+    {
+        lock (_gate)
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (!_attempts.TryGetValue(key, out var attempt) ||
+                now - attempt.WindowStart >= Window ||
+                (attempt.LockedUntil != default && now >= attempt.LockedUntil))
+            {
+                attempt = new Attempt { WindowStart = now };
+                _attempts[key] = attempt;
+            }
+
+            attempt.Failures++;
+            if (attempt.Failures >= MaxFailures)
+            {
+                attempt.LockedUntil = now.Add(LockTime);
+            }
+
+            if (_attempts.Count > 1000)
+            {
+                foreach (var item in _attempts.Where(pair => now - pair.Value.WindowStart >= Window).Select(pair => pair.Key).ToList())
+                {
+                    _attempts.Remove(item);
+                }
+            }
+        }
+    }
+
+    public void Reset(string key)
+    {
+        lock (_gate)
+        {
+            _attempts.Remove(key);
+        }
+    }
+
+    private sealed class Attempt
+    {
+        public DateTimeOffset WindowStart { get; set; }
+        public int Failures { get; set; }
+        public DateTimeOffset LockedUntil { get; set; }
+    }
+}
+
 public static class AdminAuth
 {
     public static string? GetToken(HttpContext http)
@@ -117,15 +195,28 @@ public static class AdminAuthEndpoints
     {
         var group = app.MapGroup("/api/admin");
 
-        group.MapPost("/login", (AdminLoginRequest request, IOptions<AdminOptions> options, AdminTokenService tokens) =>
+        group.MapPost("/login", (AdminLoginRequest request, IOptions<AdminOptions> options, AdminTokenService tokens, LoginThrottle throttle, HttpContext http) =>
         {
+            var ip = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            var key = $"{ip}|{(request.Username ?? "").Trim().ToLowerInvariant()}";
+            var lockedSeconds = throttle.LockedSeconds(key);
+            if (lockedSeconds > 0)
+            {
+                http.Response.Headers.RetryAfter = lockedSeconds.ToString();
+                return Results.Json(
+                    new { error = "Too many failed login attempts. Try again later." },
+                    statusCode: StatusCodes.Status429TooManyRequests);
+            }
+
             var admin = options.Value;
             if (!string.Equals(request.Username?.Trim(), admin.Username, StringComparison.Ordinal) ||
                 !string.Equals(request.Password, admin.Password, StringComparison.Ordinal))
             {
+                throttle.RecordFailure(key);
                 return Results.Json(new { error = "Wrong username or password." }, statusCode: StatusCodes.Status401Unauthorized);
             }
 
+            throttle.Reset(key);
             return Results.Ok(new AdminLoginResponse(tokens.Create(admin.Username), admin.Username));
         });
 
