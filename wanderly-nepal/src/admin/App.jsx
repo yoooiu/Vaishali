@@ -252,7 +252,7 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+      <main className="flex min-h-screen min-w-0 flex-1 flex-col">
         {route.name === "overview" ? (
           <Overview tours={tours} bookings={bookings} connected={connected} onInfo={showToast} />
         ) : null}
@@ -297,7 +297,7 @@ export default function App() {
             onInfo={showToast}
           />
         ) : null}
-      </div>
+      </main>
 
       {toast ? (
         <div

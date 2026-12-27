@@ -20,10 +20,10 @@ export function Login({ onLogin, error }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground">
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground">
       <div className="w-full max-w-[400px]">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <img src="/images/logo.webp" alt="Vaishali Holidays" className="h-14 w-auto" />
+          <img src="/images/logo.webp" alt="Vaishali Holidays" width="447" height="304" className="h-14 w-auto" />
           <h1 className="text-xl font-bold tracking-tight">Admin login</h1>
           <p className="text-sm text-muted-foreground">Sign in to manage tours and bookings.</p>
         </div>
@@ -79,6 +79,6 @@ export function Login({ onLogin, error }) {
           Login uses the local API when it runs on this computer. Else it uses the online API.
         </p>
       </div>
-    </div>
+    </main>
   );
 }

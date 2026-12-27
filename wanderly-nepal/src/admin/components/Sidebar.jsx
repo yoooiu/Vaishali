@@ -9,6 +9,8 @@ function Brand() {
       <img
         src="/images/logo.webp"
         alt="Vaishali Holidays — Explore Nepal. Experience More."
+        width="447"
+        height="304"
         className="h-12 w-auto"
       />
     </div>
