@@ -62,7 +62,8 @@ public static class ReviewsEndpoints
             db.Reviews.Add(review);
             await db.SaveChangesAsync();
             return Results.Created($"/api/reviews/{review.Id}", review);
-        });
+        })
+            .AddEndpointFilter<PublicFormRateLimitFilter>();
 
         // Admin: approve a review so it shows on the home page.
         group.MapPost("/{id}/approve", async (string id, AppDbContext db) =>

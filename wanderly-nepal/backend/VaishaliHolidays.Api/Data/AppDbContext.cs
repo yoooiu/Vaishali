@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using VaishaliHolidays.Api.Features.Admin;
 using VaishaliHolidays.Api.Features.Bookings;
+using VaishaliHolidays.Api.Features.Categories;
 using VaishaliHolidays.Api.Features.Collections;
 using VaishaliHolidays.Api.Features.Reviews;
 using VaishaliHolidays.Api.Features.Tours;
@@ -14,6 +15,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<RevokedToken> RevokedTokens => Set<RevokedToken>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Collection> Collections => Set<Collection>();
+    public DbSet<Category> Categories => Set<Category>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -22,6 +24,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.ToTable("RevokedTokens");
             entity.HasKey(token => token.TokenHash);
             entity.Property(token => token.TokenHash).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<Category>(entity =>
+        {
+            entity.ToTable("Categories");
+            entity.HasKey(category => category.Id);
+            entity.Property(category => category.Id).HasMaxLength(100);
+            entity.Property(category => category.Name).HasMaxLength(100).IsRequired();
         });
 
         modelBuilder.Entity<Review>(entity =>

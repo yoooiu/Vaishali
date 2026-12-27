@@ -3,6 +3,7 @@ using Microsoft.Extensions.FileProviders;
 using VaishaliHolidays.Api.Data;
 using VaishaliHolidays.Api.Features.Admin;
 using VaishaliHolidays.Api.Features.Bookings;
+using VaishaliHolidays.Api.Features.Categories;
 using VaishaliHolidays.Api.Features.Collections;
 using VaishaliHolidays.Api.Features.Reviews;
 using VaishaliHolidays.Api.Features.Tours;
@@ -15,6 +16,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection("Admin"));
 builder.Services.AddSingleton<AdminTokenService>();
 builder.Services.AddSingleton<LoginThrottle>();
+builder.Services.AddSingleton<PublicFormThrottle>();
 
 builder.Services.AddCors(options =>
 {
@@ -40,6 +42,7 @@ using (var scope = app.Services.CreateScope())
     BookingSeed.Seed(db);
     TourSeed.Seed(db);
     CollectionSeed.Seed(db);
+    CategorySeed.Seed(db);
 }
 
 app.Use(async (context, next) =>
@@ -67,5 +70,6 @@ app.MapBookingsEndpoints();
 app.MapToursEndpoints();
 app.MapReviewsEndpoints();
 app.MapCollectionsEndpoints();
+app.MapCategoriesEndpoints();
 
 app.Run();

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORIES, sampleBookings, sampleReviews, sampleTours } from "./data";
-import { adminLogin, adminLogout, approveReview, createCollection, createTour, deleteBooking, deleteCollection, deleteReview, fetchBookings, fetchCollections, fetchReviews, fetchTours, hideReview, resolveApi, updateBookingStatus, updateCollection, updateTour, uploadTourImage } from "./api";
+import { adminLogin, adminLogout, approveReview, createCategory, createCollection, createTour, deleteBooking, deleteCategory, deleteCollection, deleteReview, fetchBookings, fetchCategories, fetchCollections, fetchReviews, fetchTours, hideReview, resolveApi, updateBookingStatus, updateCollection, updateTour, uploadTourImage } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { Overview } from "./pages/Overview";
 import { Bookings } from "./pages/Bookings";
@@ -45,31 +45,61 @@ const NEW_COLLECTION = {
   highlights: [""],
   published: true,
 };
-const EXTRA_CATEGORIES_KEY = "admin-extra-categories";
-const HIDDEN_CATEGORIES_KEY = "admin-hidden-categories";
-function loadExtraCategories() {
+// Older admin builds kept added and hidden categories in this browser only.
+// Move them into the database once, after the categories list loads.
+const LEGACY_EXTRA_CATEGORIES_KEY = "admin-extra-categories";
+const LEGACY_HIDDEN_CATEGORIES_KEY = "admin-hidden-categories";
+
+async function migrateStoredCategories(authToken, list) {
+  const rawExtra = localStorage.getItem(LEGACY_EXTRA_CATEGORIES_KEY);
+  const rawHidden = localStorage.getItem(LEGACY_HIDDEN_CATEGORIES_KEY);
+  if (!rawExtra && !rawHidden) return list;
+
+  let current = [...list];
+  let extras = [];
+  let hidden = [];
   try {
-    const raw = localStorage.getItem(EXTRA_CATEGORIES_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(parsed)) return [];
-    const seen = new Set();
-    return parsed.filter((item) => {
-      const key = String(item || "").trim().toLowerCase();
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+    extras = rawExtra ? JSON.parse(rawExtra) : [];
   } catch {
-    return [];
+    extras = [];
   }
-}
-function loadHiddenCategories() {
   try {
-    const raw = localStorage.getItem(HIDDEN_CATEGORIES_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    hidden = rawHidden ? JSON.parse(rawHidden) : [];
   } catch {
-    return [];
+    hidden = [];
+  }
+
+  for (const item of Array.isArray(extras) ? extras : []) {
+    const cleaned = String(item || "").trim();
+    if (!cleaned) continue;
+    if (current.some((category) => category.name.toLowerCase() === cleaned.toLowerCase())) continue;
+    try {
+      const saved = await createCategory(authToken, cleaned);
+      current = [...current, saved];
+    } catch (error) {
+      if (error.status === 401) return list;
+    }
+  }
+
+  for (const item of Array.isArray(hidden) ? hidden : []) {
+    const cleaned = String(item || "").trim().toLowerCase();
+    const match = current.find((category) => category.name.toLowerCase() === cleaned);
+    if (!match) continue;
+    try {
+      await deleteCategory(authToken, match.id);
+      current = current.filter((category) => category.id !== match.id);
+    } catch {
+      // The category is used by a tour, so it stays.
+    }
+  }
+
+  localStorage.removeItem(LEGACY_EXTRA_CATEGORIES_KEY);
+  localStorage.removeItem(LEGACY_HIDDEN_CATEGORIES_KEY);
+  try {
+    // Use the database list as the source of truth after the move.
+    return await fetchCategories(authToken);
+  } catch {
+    return current;
   }
 }
 
@@ -110,10 +140,10 @@ export default function App() {
   const [route, setRoute] = useState(parseRoute);
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || "");
   const [loginError, setLoginError] = useState("");
-  const [extraCategories, setExtraCategories] = useState(loadExtraCategories);
-  const [hiddenCategories, setHiddenCategories] = useState(loadHiddenCategories);
+  const [dbCategories, setDbCategories] = useState([]);
+  const [categoriesConnected, setCategoriesConnected] = useState(false);
   const [tours, setTours] = useState(cloneTours);
-    const categories = useMemo(() => {
+  const categories = useMemo(() => {
     const byKey = new Map();
     const add = (item) => {
       const cleaned = String(item || "").trim();
@@ -121,12 +151,11 @@ export default function App() {
       const key = cleaned.toLowerCase();
       if (!byKey.has(key)) byKey.set(key, cleaned);
     };
-    CATEGORIES.forEach(add);
+    if (!categoriesConnected) CATEGORIES.forEach(add);
+    dbCategories.forEach((category) => add(category.name));
     tours.forEach((tour) => add(tour.category));
-    extraCategories.forEach(add);
-    const hidden = new Set(hiddenCategories.map((item) => String(item || "").trim().toLowerCase()));
-    return [...byKey.values()].filter((item) => !hidden.has(String(item || "").trim().toLowerCase()));
-  }, [tours, extraCategories, hiddenCategories]);
+    return [...byKey.values()];
+  }, [tours, dbCategories, categoriesConnected]);
   const [collections, setCollections] = useState([]);
   const [bookings, setBookings] = useState(sampleBookings);
   const [reviews, setReviews] = useState(sampleReviews);
@@ -138,14 +167,6 @@ export default function App() {
   const [apiSource, setApiSource] = useState("");
   const [loading, setLoading] = useState(() => Boolean(localStorage.getItem(TOKEN_KEY)));
   const toastTimer = useRef(null);
-
-  useEffect(() => {
-    localStorage.setItem(EXTRA_CATEGORIES_KEY, JSON.stringify(extraCategories));
-  }, [extraCategories]);
-
-  useEffect(() => {
-    localStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(hiddenCategories));
-  }, [hiddenCategories]);
 
   useEffect(() => {
     let alive = true;
@@ -183,21 +204,20 @@ export default function App() {
     setReviews(sampleReviews);
     setTours(cloneTours());
     setCollections([]);
-    setExtraCategories([]);
-    setHiddenCategories([]);
-    localStorage.removeItem(EXTRA_CATEGORIES_KEY);
-    localStorage.removeItem(HIDDEN_CATEGORIES_KEY);
+    setDbCategories([]);
+    setCategoriesConnected(false);
     setLoading(false);
     setLoginError(message);
   }, []);
 
   const loadData = useCallback(async (authToken) => {
     setLoading(true);
-    const [bookingsResult, toursResult, reviewsResult, collectionsResult] = await Promise.allSettled([
+    const [bookingsResult, toursResult, reviewsResult, collectionsResult, categoriesResult] = await Promise.allSettled([
       fetchBookings(authToken),
       fetchTours(authToken),
       fetchReviews(authToken),
       fetchCollections(authToken),
+      fetchCategories(authToken),
     ]);
 
     const authFailed = [bookingsResult, toursResult].some(
@@ -235,6 +255,15 @@ export default function App() {
       setCollectionsConnected(true);
     } else {
       setCollectionsConnected(false);
+    }
+
+    if (categoriesResult.status === "fulfilled") {
+      const list = await migrateStoredCategories(authToken, categoriesResult.value);
+      setDbCategories(list);
+      setCategoriesConnected(true);
+    } else {
+      setDbCategories([]);
+      setCategoriesConnected(false);
     }
 
     setLoading(false);
@@ -472,30 +501,48 @@ export default function App() {
   );
 
   const addCategory = useCallback(
-    (name) => {
+    async (name) => {
       const cleaned = String(name || "").trim();
-      if (!cleaned) return;
+      if (!cleaned) return false;
       const exists = categories.some((item) => String(item || "").trim().toLowerCase() === cleaned.toLowerCase());
       if (exists) {
         showToast(`Category "${cleaned}" already exists.`);
-        return;
+        return false;
       }
-      setExtraCategories((list) => {
-        const filtered = list.filter((item) => String(item || "").trim().toLowerCase() !== cleaned.toLowerCase());
-        return [...filtered, cleaned];
-      });
-      setHiddenCategories((list) => list.filter((item) => String(item || "").trim().toLowerCase() !== cleaned.toLowerCase()));
-      showToast(`Category "${cleaned}" added.`);
+      try {
+        const saved = await createCategory(token, cleaned);
+        setDbCategories((list) => [...list.filter((item) => item.id !== saved.id), saved]);
+        setCategoriesConnected(true);
+        showToast(`Category "${saved.name}" added.`);
+        return true;
+      } catch (error) {
+        if (error.status === 401) {
+          endSession("Your session ended. Log in again.");
+          return false;
+        }
+        if (error.status === 409) {
+          // Another admin may have added it. Reload the list from the database.
+          try {
+            setDbCategories(await fetchCategories(token));
+            setCategoriesConnected(true);
+          } catch {
+            // Keep the current list.
+          }
+        }
+        showToast(error.message || "Could not add category.");
+        return false;
+      }
     },
-    [showToast, categories]
+    [showToast, categories, token, endSession]
   );
 
   const removeCategory = useCallback(
-    (name) => {
+    async (name) => {
       const cleaned = String(name || "").trim();
       if (!cleaned) return;
+      const lower = cleaned.toLowerCase();
       const usedCount = tours.filter(
-        (tour) => String(tour.category || "").trim().toLowerCase() === cleaned.toLowerCase()
+        (tour) => String(tour.category || "").trim().toLowerCase() === lower
       ).length;
       if (usedCount > 0) {
         showToast(
@@ -503,14 +550,27 @@ export default function App() {
         );
         return;
       }
-      setExtraCategories((list) => list.filter((item) => String(item || "").trim().toLowerCase() !== cleaned.toLowerCase()));
-      setHiddenCategories((list) => {
-        const filtered = list.filter((item) => String(item || "").trim().toLowerCase() !== cleaned.toLowerCase());
-        return [...filtered, cleaned];
-      });
-      showToast(`Category "${cleaned}" removed.`);
+      const match = dbCategories.find((item) => String(item.name || "").trim().toLowerCase() === lower);
+      if (!match) {
+        showToast(`Cannot remove "${cleaned}": it is not saved in the database.`);
+        return;
+      }
+      try {
+        await deleteCategory(token, match.id);
+        setDbCategories((list) => list.filter((item) => item.id !== match.id));
+        showToast(`Category "${match.name}" removed.`);
+      } catch (error) {
+        if (error.status === 401) {
+          endSession("Your session ended. Log in again.");
+          return;
+        }
+        if (error.status === 404) {
+          setDbCategories((list) => list.filter((item) => item.id !== match.id));
+        }
+        showToast(error.message || "Could not remove category.");
+      }
     },
-    [showToast, tours]
+    [showToast, tours, dbCategories, token, endSession]
   );
 
   const addCollection = useCallback(
@@ -628,10 +688,10 @@ export default function App() {
         {route.name === "categories" ? (
           <Categories
             categories={categories}
-            extraCategories={extraCategories}
+            tourCategories={tours.map((tour) => tour.category)}
             onAdd={addCategory}
             onRemove={removeCategory}
-            connected={toursConnected}
+            connected={categoriesConnected}
           />
         ) : null}
 
@@ -682,6 +742,7 @@ export default function App() {
             tour={activeTour}
             categories={categories}
             connected={toursConnected}
+            onAddCategory={addCategory}
             onSave={saveTour}
             onUpload={uploadImage}
             onInfo={showToast}

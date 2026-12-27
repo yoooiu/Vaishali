@@ -6,24 +6,34 @@ import { Card, CardDescription, CardTitle } from "../components/ui/card";
 import { Input } from "../components/ui/input";
 import { Badge } from "../components/ui/badge";
 
-export function Categories({ categories, extraCategories, onAdd, onRemove, connected }) {
+export function Categories({ categories, tourCategories = [], onAdd, onRemove, connected }) {
   const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const usedSet = useMemo(() => new Set(extraCategories ?? []), [extraCategories]);
+  const usedSet = useMemo(
+    () => new Set(tourCategories.map((item) => String(item || "").trim().toLowerCase())),
+    [tourCategories]
+  );
+  const addedCount = useMemo(
+    () => categories.filter((category) => !usedSet.has(String(category || "").trim().toLowerCase())).length,
+    [categories, usedSet]
+  );
 
-  function handleAdd(event) {
+  async function handleAdd(event) {
     event.preventDefault();
     const value = name.trim();
-    if (!value) return;
-    onAdd(value);
-    setName("");
+    if (!value || saving) return;
+    setSaving(true);
+    const ok = await onAdd(value);
+    setSaving(false);
+    if (ok !== false) setName("");
   }
 
   return (
     <>
       <PageHeader
         title="Categories"
-        subtitle={`${categories.length} categories · ${extraCategories.length} added by you`}
+        subtitle={`${categories.length} categories · ${addedCount} added`}
       />
       <main className="flex flex-1 flex-col gap-6 px-6 pt-6 pb-10 lg:px-8">
         <Card className="flex flex-col gap-4 p-5">
@@ -46,9 +56,9 @@ export function Categories({ categories, extraCategories, onAdd, onRemove, conne
                 aria-label="New category name"
               />
             </div>
-            <Button type="submit" disabled={!name.trim()}>
+            <Button type="submit" disabled={!name.trim() || saving}>
               <Plus />
-              Add category
+              {saving ? "Adding…" : "Add category"}
             </Button>
           </form>
         </Card>
@@ -61,13 +71,13 @@ export function Categories({ categories, extraCategories, onAdd, onRemove, conne
           {categories.length ? (
             <ul className="flex flex-col divide-y divide-border">
               {categories.map((category) => {
-                const isExtra = usedSet.has(category);
+                const inUse = usedSet.has(String(category || "").trim().toLowerCase());
                 return (
                   <li key={category} className="flex items-center justify-between gap-3 px-5 py-3">
                     <span className="flex items-center gap-3">
                       <Tag className="size-4 text-muted-foreground" />
                       <span className="text-sm font-semibold">{category}</span>
-                      {isExtra ? <Badge variant="neutral">Added</Badge> : <Badge variant="success">In use</Badge>}
+                      {inUse ? <Badge variant="success">In use</Badge> : <Badge variant="neutral">Added</Badge>}
                     </span>
                     <Button
                       variant="ghost"
@@ -89,7 +99,7 @@ export function Categories({ categories, extraCategories, onAdd, onRemove, conne
 
         <p className="text-[13px] text-muted-foreground">
           {connected
-            ? "Categories from tours come from the SQL Server backend. Categories you add here are saved in this browser."
+            ? "Categories are saved in the SQL Server backend and shared with all admins."
             : "Backend not reachable — showing sample data."}
         </p>
       </main>

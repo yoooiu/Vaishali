@@ -45,7 +45,8 @@ public static class BookingsEndpoints
             db.Bookings.Add(booking);
             await db.SaveChangesAsync();
             return Results.Created($"/api/bookings/{booking.Id}", booking);
-        });
+        })
+            .AddEndpointFilter<PublicFormRateLimitFilter>();
 
         group.MapPatch("/{id}/status", async (string id, UpdateBookingStatusRequest request, AppDbContext db) =>
         {

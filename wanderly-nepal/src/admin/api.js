@@ -69,6 +69,22 @@ export function fetchBookings(token) {
   return request("/api/bookings", { token });
 }
 
+export function fetchCategories(token) {
+  return request("/api/categories", { token });
+}
+
+export function createCategory(token, name) {
+  return request("/api/categories", {
+    method: "POST",
+    token,
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function deleteCategory(token, id) {
+  return request(`/api/categories/${encodeURIComponent(id)}`, { method: "DELETE", token });
+}
+
 export function updateBookingStatus(token, id, status) {
   return request(`/api/bookings/${encodeURIComponent(id)}/status`, {
     method: "PATCH",

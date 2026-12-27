@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227093722_AddRevokedTokens";
+    public override string LastMigrationId => "20261227105450_AddCategories";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -79,6 +79,25 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("Bookings");
+            });
+
+        modelBuilder.Entity("VaishaliHolidays.Api.Features.Categories.Category", b =>
+            {
+                b.Property<string>("Id")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.ToTable("Categories");
             });
 
         modelBuilder.Entity("VaishaliHolidays.Api.Features.Collections.Collection", b =>
