@@ -29,11 +29,19 @@ export default {
   async fetch(request, env) {
     let response = await env.ASSETS.fetch(request);
     const { pathname } = new URL(request.url);
-    const status = response.status;
-    const statusText = response.statusText;
+    let status = response.status;
+    let statusText = response.statusText;
 
-    // Browser visits to unknown pages get the friendly 404 page (still status 404).
-    if (status === 404 && (request.headers.get("Accept") || "").includes("text/html")) {
+    // The 404 page itself always returns status 404.
+    if (pathname === "/404" || pathname === "/404.html") {
+      const notFound = await env.ASSETS.fetch(new Request(new URL("/404.html", request.url)));
+      if (notFound.ok) {
+        response = notFound;
+        status = 404;
+        statusText = "Not Found";
+      }
+    } else if (status === 404 && (request.headers.get("Accept") || "").includes("text/html")) {
+      // Browser visits to unknown pages get the friendly 404 page (still status 404).
       const notFound = await env.ASSETS.fetch(new Request(new URL("/404.html", request.url)));
       if (notFound.ok) response = notFound;
     }
@@ -43,6 +51,14 @@ export default {
     headers.set("X-Frame-Options", "DENY");
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+
+    // Hashed assets never change, so browsers can keep them for a year.
+    // Images change rarely, so keep them for 30 days.
+    if (status === 200 && pathname.startsWith("/assets/")) {
+      headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    } else if (status === 200 && pathname.startsWith("/images/")) {
+      headers.set("Cache-Control", "public, max-age=2592000");
+    }
     return new Response(response.body, {
       status,
       statusText,
