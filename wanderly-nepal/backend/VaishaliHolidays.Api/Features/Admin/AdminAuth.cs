@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using VaishaliHolidays.Api.Data;
 
 namespace VaishaliHolidays.Api.Features.Admin;
 
@@ -176,11 +178,35 @@ public static class AdminAuth
     }
 }
 
+public static class TokenRevocation
+{
+    public static string Hash(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    public static async Task<bool> IsRevokedAsync(string? token, AppDbContext db)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        var hash = Hash(token);
+        return await db.RevokedTokens.AnyAsync(item => item.TokenHash == hash);
+    }
+}
+
 public sealed class AdminOnlyFilter(AdminTokenService tokens) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
-        if (!tokens.IsValid(AdminAuth.GetToken(context.HttpContext)))
+        var token = AdminAuth.GetToken(context.HttpContext);
+        if (!tokens.IsValid(token))
+        {
+            return Results.Json(new { error = "Admin login required." }, statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+        if (await TokenRevocation.IsRevokedAsync(token, db))
         {
             return Results.Json(new { error = "Admin login required." }, statusCode: StatusCodes.Status401Unauthorized);
         }
@@ -220,8 +246,34 @@ public static class AdminAuthEndpoints
             return Results.Ok(new AdminLoginResponse(tokens.Create(admin.Username), admin.Username));
         });
 
-        // The token is signed, not stored on the server. The browser deletes it on log out.
-        group.MapPost("/logout", () => Results.NoContent());
+        // Add the token hash to the database so the token stops working right away.
+        group.MapPost("/logout", async (HttpContext http, AppDbContext db) =>
+        {
+            var token = AdminAuth.GetToken(http);
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                var now = DateTime.UtcNow;
+                var expired = await db.RevokedTokens
+                    .Where(item => item.ExpiresAt <= now)
+                    .ToListAsync();
+                db.RevokedTokens.RemoveRange(expired);
+
+                var hash = TokenRevocation.Hash(token);
+                if (!await db.RevokedTokens.AnyAsync(item => item.TokenHash == hash))
+                {
+                    db.RevokedTokens.Add(new RevokedToken
+                    {
+                        TokenHash = hash,
+                        ExpiresAt = now.AddHours(12),
+                    });
+                }
+
+                await db.SaveChangesAsync();
+            }
+
+            return Results.NoContent();
+        })
+            .AddEndpointFilter<AdminOnlyFilter>();
 
         group.MapGet("/me", () => Results.Ok(new { admin = true }))
             .AddEndpointFilter<AdminOnlyFilter>();

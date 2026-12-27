@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224080307_InitialCreate";
+    public override string LastMigrationId => "20261227093722_AddRevokedTokens";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,20 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("VaishaliHolidays.Api.Features.Admin.RevokedToken", b =>
+            {
+                b.Property<string>("TokenHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<DateTime>("ExpiresAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("TokenHash");
+
+                b.ToTable("RevokedTokens");
+            });
 
         modelBuilder.Entity("VaishaliHolidays.Api.Features.Bookings.Booking", b =>
             {

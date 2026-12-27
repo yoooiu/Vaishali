@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VaishaliHolidays.Api.Features.Admin;
 using VaishaliHolidays.Api.Features.Bookings;
 using VaishaliHolidays.Api.Features.Tours;
 
@@ -8,9 +9,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Tour> Tours => Set<Tour>();
+    public DbSet<RevokedToken> RevokedTokens => Set<RevokedToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<RevokedToken>(entity =>
+        {
+            entity.ToTable("RevokedTokens");
+            entity.HasKey(token => token.TokenHash);
+            entity.Property(token => token.TokenHash).HasMaxLength(64);
+        });
+
         modelBuilder.Entity<Booking>(entity =>
         {
             entity.ToTable("Bookings");

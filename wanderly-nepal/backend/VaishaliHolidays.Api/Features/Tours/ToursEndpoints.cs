@@ -15,7 +15,9 @@ public static class ToursEndpoints
         group.MapGet("", async (AppDbContext db, HttpContext http, AdminTokenService sessions) =>
         {
             var query = db.Tours.AsNoTracking();
-            if (!sessions.IsValid(AdminAuth.GetToken(http)))
+            var token = AdminAuth.GetToken(http);
+            var isAdmin = sessions.IsValid(token) && !await TokenRevocation.IsRevokedAsync(token, db);
+            if (!isAdmin)
             {
                 query = query.Where(tour => tour.Published);
             }
@@ -28,7 +30,9 @@ public static class ToursEndpoints
         group.MapGet("/{id}", async (string id, AppDbContext db, HttpContext http, AdminTokenService sessions) =>
         {
             var query = db.Tours.AsNoTracking().Where(item => item.Id == id);
-            if (!sessions.IsValid(AdminAuth.GetToken(http)))
+            var token = AdminAuth.GetToken(http);
+            var isAdmin = sessions.IsValid(token) && !await TokenRevocation.IsRevokedAsync(token, db);
+            if (!isAdmin)
             {
                 query = query.Where(item => item.Published);
             }
