@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, CheckCircle2, Images, Plus, Upload, X } from "lucide-react";
 import { TOUR_IMAGE_OPTIONS } from "../data";
 import { PageHeader } from "../components/PageHeader";
@@ -10,8 +10,17 @@ import { Switch } from "../components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 
 const CAPTION = "text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground";
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo, mode = "edit" }) {
+function isValidDepartureDate(text) {
+  const match = /^([A-Za-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})$/.exec(String(text || "").trim());
+  if (!match) return false;
+  const month = MONTHS.indexOf(match[1].toLowerCase());
+  const day = Number(match[2]);
+  return month >= 0 && day >= 1 && day <= 31;
+}
+
+export function EditTour({ tour, categories, connected, onAddCategory, onSave, onUpload, onInfo, mode = "edit" }) {
   const isNew = mode === "new";
   const [image, setImage] = useState(tour.image || "");
   const [showGallery, setShowGallery] = useState(false);
@@ -32,15 +41,90 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
   const [days, setDays] = useState(String(tour.days));
   const [group, setGroup] = useState(String(tour.group));
   const [published, setPublished] = useState(tour.published);
+  const [errors, setErrors] = useState({});
+  const initialRef = useRef({
+    title: tour.title,
+    location: tour.location ?? "",
+    category: tour.category,
+    summary: tour.summary,
+    description: tour.description ?? "",
+    highlights: [...(tour.highlights ?? [])],
+    included: [...(tour.included ?? [])],
+    departures: tour.departures.map((date, index) => ({ date, seats: String(tour.seats[index] ?? 0) })),
+    price: String(tour.price),
+    days: String(tour.days),
+    group: String(tour.group),
+    published: tour.published,
+    image: tour.image || "",
+  });
 
-  const categoryOptions = categories.includes(category) ? categories : [category, ...categories];
+  const categoryLower = String(category || "").trim().toLowerCase();
+  const hasCategory = categories.some((item) => String(item || "").trim().toLowerCase() === categoryLower);
+  const categoryOptions = hasCategory ? categories : [category, ...categories];
+  const current = { title, location, category, summary, description, highlights, included, departures, price, days, group, published, image };
+  const dirty = JSON.stringify(initialRef.current) !== JSON.stringify(current);
+
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const onBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const onClickCapture = (event) => {
+      const link = event.target.closest ? event.target.closest('a[href^="#/"]') : null;
+      if (!link) return;
+      if (!window.confirm("You have unsaved changes. Leave this page without saving?")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onClickCapture, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("click", onClickCapture, true);
+    };
+  }, [dirty]);
+
+  function clearError(key) {
+    setErrors((prev) => (prev[key] ? { ...prev, [key]: "" } : prev));
+  }
+
+  function validate() {
+    const next = {};
+    if (title.trim().length < 2) next.title = "Enter a tour title (at least 2 characters).";
+    const priceNumber = Number(String(price).replace(/[^0-9]/g, ""));
+    if (!price.trim() || !Number.isFinite(priceNumber) || priceNumber <= 0) {
+      next.price = "Enter a price greater than 0 (NPR).";
+    }
+    const daysNumber = Number(days);
+    if (!Number.isInteger(daysNumber) || daysNumber < 1) next.days = "Days must be a whole number, 1 or more.";
+    const groupNumber = Number(group);
+    if (!Number.isInteger(groupNumber) || groupNumber < 1) {
+      next.group = "Group size must be a whole number, 1 or more.";
+    }
+    const cleanDepartures = departures.filter((item) => item.date.trim() !== "");
+    if (cleanDepartures.length === 0) {
+      next.departures = "Add at least one departure date.";
+    } else {
+      const bad = cleanDepartures.find((item) => !isValidDepartureDate(item.date));
+      if (bad) next.departures = `Check this departure date: \u201c${bad.date}\u201d. Use a format like Apr 10, 2027.`;
+    }
+    if (highlights.map((item) => item.trim()).filter(Boolean).length === 0) {
+      next.highlights = "Add at least one highlight.";
+    }
+    return next;
+  }
 
   function updateHighlight(index, value) {
     setHighlights((list) => list.map((item, i) => (i === index ? value : item)));
   }
 
   function removeHighlight(index) {
+    const value = (highlights[index] || "").trim();
+    if (value && !window.confirm(`Remove this highlight?\n\n\u201c${value}\u201d`)) return;
     setHighlights((list) => list.filter((_, i) => i !== index));
+    clearError("highlights");
   }
 
   function updateIncluded(index, value) {
@@ -48,6 +132,8 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
   }
 
   function removeIncluded(index) {
+    const value = (included[index] || "").trim();
+    if (value && !window.confirm(`Remove this included item?\n\n\u201c${value}\u201d`)) return;
     setIncluded((list) => list.filter((_, i) => i !== index));
   }
 
@@ -56,7 +142,10 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
   }
 
   function removeDeparture(index) {
+    const value = (departures[index]?.date || "").trim();
+    if (value && !window.confirm(`Remove the departure on ${value}?`)) return;
     setDepartures((list) => list.filter((_, i) => i !== index));
+    clearError("departures");
   }
 
   async function handleFileChange(event) {
@@ -89,8 +178,12 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
   }
 
   function handleSave() {
-    if (title.trim() === "") {
-      onInfo("Tour title is required.");
+    const nextErrors = validate();
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).some((key) => nextErrors[key])) {
+      onInfo("Check the highlighted fields before saving.");
+      const firstInvalid = document.querySelector('[aria-invalid="true"]');
+      if (firstInvalid) firstInvalid.focus();
       return;
     }
     const cleanDepartures = departures.filter((item) => item.date.trim() !== "");
@@ -234,22 +327,57 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Label htmlFor="tour-title">Tour title</Label>
-                <Input id="tour-title" value={title} onChange={(event) => setTitle(event.target.value)} />
+                <Input
+                  id="tour-title"
+                  value={title}
+                  aria-invalid={errors.title ? "true" : undefined}
+                  onChange={(event) => {
+                    setTitle(event.target.value);
+                    clearError("title");
+                  }}
+                />
+                {errors.title ? (
+                  <p role="alert" className="text-[13px] font-medium text-danger">
+                    {errors.title}
+                  </p>
+                ) : null}
               </div>
               <div className="flex w-full flex-col gap-1.5 sm:w-[220px] sm:shrink-0">
                 <Label htmlFor="tour-category">Category</Label>
-                <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger id="tour-category" aria-label="Category">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categoryOptions.map((option) => (
-                      <SelectItem key={option} value={option}>
-                        {option}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Input
+                  id="tour-category"
+                  list="tour-category-options"
+                  value={category}
+                  aria-label="Category"
+                  aria-invalid={errors.category ? "true" : undefined}
+                  onChange={(event) => {
+                    setCategory(event.target.value);
+                    clearError("category");
+                  }}
+                  placeholder="Pick or type a new category"
+                />
+                <datalist id="tour-category-options">
+                  {categoryOptions.map((option) => (
+                    <option key={option} value={option} />
+                  ))}
+                </datalist>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={!category.trim() || categories.some((item) => String(item || "").trim().toLowerCase() === category.trim().toLowerCase())}
+                    onClick={() => onAddCategory && onAddCategory(category.trim())}
+                  >
+                    <Plus />
+                    Save as option
+                  </Button>
+                </div>
+                {errors.category ? (
+                  <p role="alert" className="text-[13px] font-medium text-danger">
+                    {errors.category}
+                  </p>
+                ) : null}
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -306,8 +434,20 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
                 </div>
               ))}
             </div>
+            {errors.highlights ? (
+              <p role="alert" className="text-[13px] font-medium text-danger">
+                {errors.highlights}
+              </p>
+            ) : null}
             <div>
-              <Button variant="secondary" size="sm" onClick={() => setHighlights((list) => [...list, ""])}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setHighlights((list) => [...list, ""]);
+                  clearError("highlights");
+                }}
+              >
                 <Plus />
                 Add highlight
               </Button>
@@ -317,7 +457,9 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
           <Card className="flex flex-col gap-4 p-5">
             <div className="flex flex-col gap-1">
               <CardTitle>What’s included</CardTitle>
-              <p className="text-[13px] text-muted-foreground">Shown as the included list on the tour page.</p>
+              <p className="text-[13px] text-muted-foreground">
+                Shown as a list on the tour page. For example: hotel, transport, guide, meals.
+              </p>
             </div>
             <div className="flex flex-col gap-3">
               {included.map((item, index) => (
@@ -340,11 +482,17 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
                 </div>
               ))}
               {!included.length ? (
-                <p className="text-sm text-muted-foreground">No included items yet. Add one below.</p>
+                <p className="text-sm text-muted-foreground">
+                  No included items yet. Add one below.
+                </p>
               ) : null}
             </div>
             <div>
-              <Button variant="secondary" size="sm" onClick={() => setIncluded((list) => [...list, ""])}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setIncluded((list) => [...list, ""])}
+              >
                 <Plus />
                 Add included item
               </Button>
@@ -393,8 +541,20 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
                 <p className="text-sm text-muted-foreground">No departures yet. Add one below.</p>
               ) : null}
             </div>
+            {errors.departures ? (
+              <p role="alert" className="text-[13px] font-medium text-danger">
+                {errors.departures}
+              </p>
+            ) : null}
             <div>
-              <Button variant="secondary" size="sm" onClick={() => setDepartures((list) => [...list, { date: "", seats: "10" }])}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setDepartures((list) => [...list, { date: "", seats: "10" }]);
+                  clearError("departures");
+                }}
+              >
                 <Plus />
                 Add departure
               </Button>
@@ -411,18 +571,55 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
               <Input
                 id="tour-price"
                 value={price}
-                onChange={(event) => setPrice(event.target.value)}
+                aria-invalid={errors.price ? "true" : undefined}
+                onChange={(event) => {
+                  setPrice(event.target.value);
+                  clearError("price");
+                }}
                 inputMode="numeric"
               />
+              {errors.price ? (
+                <p role="alert" className="text-[13px] font-medium text-danger">
+                  {errors.price}
+                </p>
+              ) : null}
             </div>
             <div className="flex items-start gap-3">
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Label htmlFor="tour-days">Days</Label>
-                <Input id="tour-days" value={days} onChange={(event) => setDays(event.target.value)} inputMode="numeric" />
+                <Input
+                  id="tour-days"
+                  value={days}
+                  aria-invalid={errors.days ? "true" : undefined}
+                  onChange={(event) => {
+                    setDays(event.target.value);
+                    clearError("days");
+                  }}
+                  inputMode="numeric"
+                />
+                {errors.days ? (
+                  <p role="alert" className="text-[13px] font-medium text-danger">
+                    {errors.days}
+                  </p>
+                ) : null}
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Label htmlFor="tour-group">Group size</Label>
-                <Input id="tour-group" value={group} onChange={(event) => setGroup(event.target.value)} inputMode="numeric" />
+                <Input
+                  id="tour-group"
+                  value={group}
+                  aria-invalid={errors.group ? "true" : undefined}
+                  onChange={(event) => {
+                    setGroup(event.target.value);
+                    clearError("group");
+                  }}
+                  inputMode="numeric"
+                />
+                {errors.group ? (
+                  <p role="alert" className="text-[13px] font-medium text-danger">
+                    {errors.group}
+                  </p>
+                ) : null}
               </div>
             </div>
           </Card>
@@ -441,7 +638,13 @@ export function EditTour({ tour, categories, connected, onSave, onUpload, onInfo
               <Switch
                 id="tour-published"
                 checked={published}
-                onCheckedChange={setPublished}
+                onCheckedChange={(next) => {
+                  const name = title.trim() || "this tour";
+                  const question = next
+                    ? `Publish \u201c${name}\u201d? It will show on the public website.`
+                    : `Unpublish \u201c${name}\u201d? It will be hidden from the public website.`;
+                  if (window.confirm(question)) setPublished(next);
+                }}
                 aria-label="Published status"
               />
             </div>

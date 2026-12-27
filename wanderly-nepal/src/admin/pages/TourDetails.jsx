@@ -92,14 +92,20 @@ export function TourDetails({ tour, bookings }) {
 
           <Card className="flex flex-col gap-3 p-5">
             <CardTitle>What’s included</CardTitle>
-            <ul className="flex flex-col gap-2.5">
-              {tour.included.map((item, index) => (
-                <li key={index} className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <span className="text-sm">{item}</span>
-                </li>
-              ))}
-            </ul>
+            {tour.included?.length ? (
+              <ul className="flex flex-col gap-2.5">
+                {tour.included.map((item, index) => (
+                  <li key={index} className="flex items-start gap-2.5">
+                    <Check className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <span className="text-sm">{item}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No included items yet. Add them from Edit tour.
+              </p>
+            )}
           </Card>
 
           <Card className="overflow-hidden">

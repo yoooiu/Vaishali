@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using VaishaliHolidays.Api.Features.Admin;
 using VaishaliHolidays.Api.Features.Bookings;
+using VaishaliHolidays.Api.Features.Collections;
+using VaishaliHolidays.Api.Features.Reviews;
 using VaishaliHolidays.Api.Features.Tours;
 
 namespace VaishaliHolidays.Api.Data;
@@ -10,6 +12,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Tour> Tours => Set<Tour>();
     public DbSet<RevokedToken> RevokedTokens => Set<RevokedToken>();
+    public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<Collection> Collections => Set<Collection>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -18,6 +22,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.ToTable("RevokedTokens");
             entity.HasKey(token => token.TokenHash);
             entity.Property(token => token.TokenHash).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<Review>(entity =>
+        {
+            entity.ToTable("Reviews");
+            entity.HasKey(review => review.Id);
+            entity.Property(review => review.Id).HasMaxLength(64);
+            entity.Property(review => review.Name).HasMaxLength(60).IsRequired();
+            entity.Property(review => review.Tour).HasMaxLength(200);
+            entity.Property(review => review.Text).HasMaxLength(500).IsRequired();
+            entity.Property(review => review.IsApproved).HasDefaultValue(false);
+        });
+
+        modelBuilder.Entity<Collection>(entity =>
+        {
+            entity.ToTable("Collections");
+            entity.HasKey(collection => collection.Id);
+            entity.Property(collection => collection.Id).HasMaxLength(100);
+            entity.Property(collection => collection.Name).HasMaxLength(100).IsRequired();
+            entity.Property(collection => collection.Kicker).HasMaxLength(100);
+            entity.Property(collection => collection.Title).HasMaxLength(300);
+            entity.Property(collection => collection.Image).HasMaxLength(300);
+            entity.Property(collection => collection.ImageLarge).HasMaxLength(300);
+            entity.Property(collection => collection.ImageAlt).HasMaxLength(500);
+            entity.Property(collection => collection.Description).HasMaxLength(2000);
+            entity.Property(collection => collection.BestTime).HasMaxLength(100);
+            entity.Property(collection => collection.Length).HasMaxLength(100);
         });
 
         modelBuilder.Entity<Booking>(entity =>

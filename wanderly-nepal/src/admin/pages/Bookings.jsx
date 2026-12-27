@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, Plus, Search } from "lucide-react";
+import { Download, Plus, Search, Trash2 } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { Button } from "../components/ui/button";
 import { Card, CardDescription, CardTitle } from "../components/ui/card";
@@ -12,7 +12,7 @@ import { cn } from "../lib/utils";
 
 const PAGE_SIZE = 8;
 
-export function Bookings({ tours, bookings, connected, onStatusChange, onInfo }) {
+export function Bookings({ tours, bookings, connected, onStatusChange, onDelete, onInfo }) {
   const [query, setQuery] = useState("");
   const [tourFilter, setTourFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -81,7 +81,10 @@ export function Bookings({ tours, bookings, connected, onStatusChange, onInfo })
 
   return (
     <>
-      <PageHeader title="Bookings" subtitle="Monday, 21 December · sample bookings this month">
+      <PageHeader
+        title="Bookings"
+        subtitle={`${bookings.length} bookings · ${connected ? "Live from SQL Server" : "Sample data — backend not connected"}`}
+      >
         <Button variant="secondary" onClick={exportCsv} disabled={!filtered.length}>
           <Download />
           Export
@@ -202,6 +205,9 @@ export function Bookings({ tours, bookings, connected, onStatusChange, onInfo })
                 <TableHead className="w-[80px] px-5 py-2.5">Guests</TableHead>
                 <TableHead className="w-[140px] px-5 py-2.5">Total</TableHead>
                 <TableHead className="w-[120px] px-5 py-2.5">Status</TableHead>
+                <TableHead className="w-[60px] px-5 py-2.5">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -237,12 +243,23 @@ export function Bookings({ tours, bookings, connected, onStatusChange, onInfo })
                           </SelectContent>
                         </Select>
                       </TableCell>
+                      <TableCell className="px-5">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={() => onDelete?.(booking.id)}
+                          aria-label={`Delete the booking from ${booking.guest}`}
+                        >
+                          <Trash2 />
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   );
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={6} className="px-5 py-10 text-center text-sm text-muted-foreground">
+                                      <TableCell colSpan={7} className="px-5 py-10 text-center text-sm text-muted-foreground">
                     No bookings match these filters. Try Clear filters.
                   </TableCell>
                 </TableRow>

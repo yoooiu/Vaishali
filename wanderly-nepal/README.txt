@@ -72,6 +72,10 @@ How the site picks the API:
 - If the API does not answer, the home page uses its built-in tours and the
   admin panel shows sample data.
 
+The database is the main source of truth for tours and prices. The built-in
+tour list in src/main.js is only a fallback when the API cannot be reached,
+so its prices must match the database.
+
 The live database holds the tours and bookings. An admin edit on the live
 site changes the data for all users. The live admin login is NOT the default
 admin/vaishali123. The live login is set in the server appsettings.json and
@@ -134,7 +138,9 @@ FILES
   src/admin/              admin panel code (React), pages and components
   public/images/          optimised WebP photos, logo and social cover
   public/fonts/           DM Serif Display and Manrope fonts
-  public/robots.txt       crawler rules (keeps /admin.html out of search)
+  public/robots.txt       crawler rules (keeps /admin out of search, lists sitemap)
+  public/sitemap.xml      sitemap for search engines (home page)
+  public/404.html         friendly "page not found" page
   vite.config.js          build config for both pages (public site + admin)
   scripts/make-portable.mjs  creates the "open-me" folder
   scripts/build-images.py    rebuilds the WebP photos, favicons and OG cover

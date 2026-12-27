@@ -6,15 +6,16 @@
     <meta name="description" content="Vaishali Holidays is a demo travel site for small-group tours inside Nepal — from Pokhara and Chitwan to Everest, Lumbini and Ilam." />
     <meta name="theme-color" content="#17342D" />
     <title>Vaishali Holidays — Small-group tours across Nepal</title>
+    <link rel="canonical" href="https://wanderly-nepal-h5c8uw.freebuff.site/" />
+    <meta property="og:url" content="https://wanderly-nepal-h5c8uw.freebuff.site/" />
+    <meta name="robots" content="index, follow" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="canonical" href="https://wanderly-nepal-h5c8uw.freebuff.site/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Vaishali Holidays" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:url" content="https://wanderly-nepal-h5c8uw.freebuff.site/" />
-    <meta property="og:title" content="Vaishali Holidays - Small-group tours across Nepal" />
+    <meta property="og:title" content="Vaishali Holidays — Small-group tours across Nepal" />
     <meta property="og:description" content="Handpicked small-group journeys across Nepal — from Phewa’s quiet mornings to Everest’s first light. Local hosts, small groups and plenty of free time." />
     <meta property="og:image" content="https://wanderly-nepal-h5c8uw.freebuff.site/images/og-cover.jpg" />
     <meta property="og:image:width" content="1200" />
@@ -86,10 +87,14 @@
         <nav class="nav" id="primary-nav" aria-label="Primary">
           <a href="#tours">Tours</a>
           <a href="#escapes">Destinations</a>
-          <a href="#stories">Stories</a>
         </nav>
 
         <div class="header__actions">
+          <button class="saved-btn" id="saved-btn" type="button" data-tooltip="View saved trips" aria-label="View saved trips">
+            <svg class="icon" aria-hidden="true"><use href="#icon-heart" /></svg>
+            <span class="saved-btn__label">Saved trips</span>
+            <span class="saved-count" id="saved-count">0</span>
+          </button>
           <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open menu">
             <svg class="icon nav-toggle__open" aria-hidden="true"><use href="#icon-menu" /></svg>
             <svg class="icon nav-toggle__close" aria-hidden="true"><use href="#icon-close" /></svg>
@@ -126,17 +131,7 @@
                 <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
               </a>
             </div>
-            <div class="hero__proof">
-              <span class="stars" aria-hidden="true">
-                <svg class="icon"><use href="#icon-star" /></svg>
-                <svg class="icon"><use href="#icon-star" /></svg>
-                <svg class="icon"><use href="#icon-star" /></svg>
-                <svg class="icon"><use href="#icon-star" /></svg>
-                <svg class="icon"><use href="#icon-star" /></svg>
-              </span>
-              <p class="hero__proof-text"><strong>4.9 / 5</strong> from 1,200+ happy travelers across Nepal</p>
-            </div>
-          </div>
+                      </div>
 
           <aside class="hero__note" aria-label="Small-group promise">
             <span class="hero__note-icon"><svg class="icon" aria-hidden="true"><use href="#icon-users" /></svg></span>
@@ -148,6 +143,59 @@
         </div>
       </section>
 
+
+      <!-- SEARCH -->
+      <section class="search-section" aria-label="Search tours">
+        <div class="container">
+          <form class="search-card" id="search-form" role="search">
+            <div class="search-field">
+              <span class="search-field__icon"><svg class="icon" aria-hidden="true"><use href="#icon-pin" /></svg></span>
+              <div class="search-field__control">
+                <label for="search-destination">Destination</label>
+                <input id="search-destination" name="destination" type="search" placeholder="Pokhara, Chitwan, Everest…" autocomplete="off" />
+              </div>
+            </div>
+            <div class="search-field">
+              <span class="search-field__icon"><svg class="icon" aria-hidden="true"><use href="#icon-compass" /></svg></span>
+              <div class="search-field__control">
+                <label for="search-style">Travel style</label>
+                <select id="search-style" name="style">
+                  <option value="all">Any style</option>
+                  <option value="Mountain escapes">Mountain escapes</option>
+                  <option value="Culture &amp; heritage">Culture &amp; heritage</option>
+                  <option value="Wild adventures">Wild adventures</option>
+                  <option value="Slow escapes">Slow escapes</option>
+                </select>
+              </div>
+            </div>
+            <div class="search-field">
+              <span class="search-field__icon"><svg class="icon" aria-hidden="true"><use href="#icon-calendar" /></svg></span>
+              <div class="search-field__control">
+                <label for="search-month">Month</label>
+                <select id="search-month" name="month">
+                  <option value="">Any month</option>
+                  <option value="1">January</option>
+                  <option value="2">February</option>
+                  <option value="3">March</option>
+                  <option value="4">April</option>
+                  <option value="5">May</option>
+                  <option value="6">June</option>
+                  <option value="7">July</option>
+                  <option value="8">August</option>
+                  <option value="9">September</option>
+                  <option value="10">October</option>
+                  <option value="11">November</option>
+                  <option value="12">December</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn btn--accent search-submit" type="submit">
+              Search tours
+              <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
+            </button>
+          </form>
+        </div>
+      </section>
 
       <!-- STATS -->
       <section class="stats" aria-label="Vaishali Holidays in numbers">
@@ -165,7 +213,7 @@
             <span>average trip <br />rating</span>
           </div>
           <div class="stat">
-            <strong>76%</strong>
+            <strong>68%</strong>
             <span>travel with us <br />again</span>
           </div>
         </div>
@@ -184,11 +232,13 @@
             </p>
           </div>
 
+          <p class="data-notice" id="data-notice" hidden>Live tour data could not be loaded. Showing the built-in tour list. Prices and dates may be sample data.</p>
+
           <div class="filter-row reveal">
             <div class="filters" id="filters" role="group" aria-label="Filter tours by style"></div>
             <div class="results-meta">
               <p class="results-count" id="results-count" aria-live="polite"></p>
-              <button class="clear-filters" id="clear-filters" type="button" hidden>Clear filters</button>
+              <button class="clear-filters" id="clear-filters" type="button" hidden>Reset all filters</button>
             </div>
           </div>
 
@@ -224,145 +274,57 @@
             </p>
           </div>
 
-          <div class="collections">
-            <button class="collection reveal" type="button" data-collection="Mountain escapes" aria-label="See Mountain escapes tours" style="--reveal-delay: 0ms">
-              <img
-                src="/images/collection-mountain-600.webp"
-                srcset="/images/collection-mountain-600.webp 600w, /images/collection-mountain-800.webp 800w"
-                sizes="(max-width: 680px) 78vw, (max-width: 1024px) 46vw, 425px"
-                alt="Sunrise lighting up the peaks of the Annapurna range in Nepal"
-                width="800"
-                height="533"
-                loading="lazy"
-                decoding="async"
-              />
-              <span class="collection__tag">Mountain escapes</span>
-              <span class="collection__index" aria-hidden="true">01</span>
-              <span class="collection__content">
-                <span class="collection__count">2 trips</span>
-                <span class="collection__title">Himalayan sunrises.<br />Zero guesswork.</span>
-                <span class="collection__link">
-                  Explore collection
-                  <span class="collection__arrow"><svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg></span>
-                </span>
-              </span>
-            </button>
-
-            <button class="collection reveal" type="button" data-collection="Culture &amp; heritage" aria-label="See Culture and heritage tours" style="--reveal-delay: 90ms">
-              <img
-                src="/images/collection-culture-600.webp"
-                srcset="/images/collection-culture-600.webp 600w, /images/collection-culture-800.webp 800w"
-                sizes="(max-width: 680px) 78vw, (max-width: 1024px) 46vw, 425px"
-                alt="Boudhanath Stupa with prayer flags in Kathmandu under a clear blue sky"
-                width="800"
-                height="533"
-                loading="lazy"
-                decoding="async"
-              />
-              <span class="collection__tag">Culture &amp; heritage</span>
-              <span class="collection__index" aria-hidden="true">02</span>
-              <span class="collection__content">
-                <span class="collection__count">2 trips</span>
-                <span class="collection__title">Old streets.<br />Living stories.</span>
-                <span class="collection__link">
-                  Explore collection
-                  <span class="collection__arrow"><svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg></span>
-                </span>
-              </span>
-            </button>
-
-            <button class="collection reveal" type="button" data-collection="Wild adventures" aria-label="See Wild adventures tours" style="--reveal-delay: 180ms">
-              <img
-                src="/images/collection-wild-600.webp"
-                srcset="/images/collection-wild-600.webp 600w, /images/collection-wild-800.webp 800w"
-                sizes="(max-width: 680px) 78vw, (max-width: 1024px) 46vw, 425px"
-                alt="A greater one-horned rhinoceros grazing in tall grass in Chitwan National Park"
-                width="800"
-                height="800"
-                loading="lazy"
-                decoding="async"
-              />
-              <span class="collection__tag">Wild adventures</span>
-              <span class="collection__index" aria-hidden="true">03</span>
-              <span class="collection__content">
-                <span class="collection__count">2 trips</span>
-                <span class="collection__title">Wild trails.<br />Real goosebumps.</span>
-                <span class="collection__link">
-                  Explore collection
-                  <span class="collection__arrow"><svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg></span>
-                </span>
-              </span>
-            </button>
-          </div>
+          <div class="collections" id="collections-grid"></div>
         </div>
       </section>
 
       <!-- WHY US -->
-
-      <!-- STORIES -->
-      <section class="section stories" id="stories" aria-labelledby="stories-title">
-        <div class="container">
-          <div class="section-heading section-heading--center reveal">
-            <div class="section-heading__text">
-              <p class="eyebrow eyebrow--num" data-num="03">Traveler stories</p>
-              <h2 id="stories-title">Postcards from <em>the hills.</em></h2>
-            </div>
-          </div>
-
-          <div class="stories__grid">
-            <article class="story-card reveal" style="--reveal-delay: 0ms">
-              <div class="story-card__stars" role="img" aria-label="5 out of 5 stars">
-                <svg class="icon"><use href="#icon-star" /></svg><svg class="icon"><use href="#icon-star" /></svg><svg class="icon"><use href="#icon-star" /></svg><svg class="icon"><use href="#icon-star" /></svg><svg class="icon"><use href="#icon-star" /></svg>
-              </div>
-              <blockquote>“I booked solo and came home with ten new friends. Poon Hill at sunrise made me cry a little.”</blockquote>
-              <div class="story-card__author">
-                <span class="story-avatar" style="background: #a8602f" aria-hidden="true">SR</span>
-                <span><strong>Sujan Rai</strong><span>Ghorepani Poon Hill Trek · 5 days</span></span>
-              </div>
-            </article>
-
-            <article class="story-card story-card--dark reveal" style="--reveal-delay: 100ms">
-              <div class="story-card__stars" role="img" aria-label="5 out of 5 stars">
-                <svg class="icon"><use href="#icon-star" /></svg><svg class="icon"><use href="#icon-star" /></svg><svg class="icon"><use href="#icon-star" /></svg><svg class="icon"><use href="#icon-star" /></svg><svg class="icon"><use href="#icon-star" /></svg>
-              </div>
-              <blockquote>“Four days without a single deadline. I learned to pluck tea and slept like a baby in the hills.”</blockquote>
-              <div class="story-card__author">
-                <span class="story-avatar" style="background: #2f7d72" aria-hidden="true">PS</span>
-                <span><strong>Priya Shrestha</strong><span>Ilam Tea Hills Retreat · 4 days</span></span>
-              </div>
-            </article>
-
-            <article class="story-card reveal" style="--reveal-delay: 200ms">
-              <div class="story-card__stars" role="img" aria-label="5 out of 5 stars">
-                <svg class="icon"><use href="#icon-star" /></svg><svg class="icon"><use href="#icon-star" /></svg><svg class="icon"><use href="#icon-star" /></svg><svg class="icon"><use href="#icon-star" /></svg><svg class="icon"><use href="#icon-star" /></svg>
-              </div>
-              <blockquote>“We saw a rhino on our first morning. Our kids still talk about the canoe ride and the Tharu dance.”</blockquote>
-              <div class="story-card__author">
-                <span class="story-avatar" style="background: #56709a" aria-hidden="true">AK</span>
-                <span><strong>Anish &amp; Kiran</strong><span>Chitwan Jungle Escape · 3 days</span></span>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
 
       <!-- NEWSLETTER -->
       <section class="section cta-section" id="plan" aria-labelledby="cta-title">
         <div class="container">
           <div class="cta-panel reveal">
             <div class="cta-panel__content">
-              <p class="eyebrow eyebrow--num eyebrow--light" data-num="04">The postcard club</p>
-              <h2 id="cta-title">A little wanderlust,<br /><em>once a month.</em></h2>
-              <p>One thoughtful email with a new place to go in Nepal, a local secret and first dibs on small-group departures.</p>
-              <form class="newsletter-form" id="newsletter-form">
-                <label class="sr-only" for="newsletter-email">Email address</label>
-                <input id="newsletter-email" name="email" type="email" placeholder="you@example.com" required autocomplete="email" />
+              <p class="eyebrow eyebrow--num eyebrow--light" data-num="03">Share your story</p>
+              <h2 id="cta-title">Tell us about <em>your trip.</em></h2>
+              <p>Travelled with us? Leave a short review. It helps other travellers choose their next Nepal trip.</p>
+
+              <form class="review-form" id="review-form" novalidate>
+                <div class="review-form__row">
+                  <div class="review-form__field">
+                    <label for="review-name">Your name</label>
+                    <input id="review-name" name="name" type="text" placeholder="e.g. Sita Gurung" autocomplete="name" maxlength="60" />
+                    <p class="review-form__error" data-error-for="name" hidden></p>
+                  </div>
+                  <div class="review-form__field">
+                    <label for="review-tour">Which trip did you take?</label>
+                    <select id="review-tour" name="tour"></select>
+                  </div>
+                </div>
+
+                <fieldset class="review-form__rating">
+                  <legend>Your rating</legend>
+                  <div class="review-form__stars">
+                    <label><input class="sr-only" type="radio" name="rating" value="1" aria-label="1 star" /><svg class="icon" aria-hidden="true"><use href="#icon-star" /></svg></label>
+                    <label><input class="sr-only" type="radio" name="rating" value="2" aria-label="2 stars" /><svg class="icon" aria-hidden="true"><use href="#icon-star" /></svg></label>
+                    <label><input class="sr-only" type="radio" name="rating" value="3" aria-label="3 stars" /><svg class="icon" aria-hidden="true"><use href="#icon-star" /></svg></label>
+                    <label><input class="sr-only" type="radio" name="rating" value="4" aria-label="4 stars" /><svg class="icon" aria-hidden="true"><use href="#icon-star" /></svg></label>
+                    <label><input class="sr-only" type="radio" name="rating" value="5" checked aria-label="5 stars" /><svg class="icon" aria-hidden="true"><use href="#icon-star" /></svg></label>
+                  </div>
+                </fieldset>
+
+                <div class="review-form__field">
+                  <label for="review-text">Your review</label>
+                  <textarea id="review-text" name="text" rows="3" maxlength="240" placeholder="What did you enjoy most?"></textarea>
+                  <p class="review-form__error" data-error-for="text" hidden></p>
+                </div>
+
                 <button class="btn btn--dark" type="submit">
-                  Join the club
+                  Post review
                   <svg class="icon" aria-hidden="true"><use href="#icon-arrow" /></svg>
                 </button>
               </form>
-              <p class="newsletter-note" id="newsletter-note" role="status">No spam. Unsubscribe whenever you like.</p>
+              <p class="review-form__note" id="review-note" role="status">Your review appears at the top of the list and in the admin panel.</p>
             </div>
 
             <svg class="cta-stamp" viewBox="0 0 200 200" aria-hidden="true">
@@ -377,6 +339,24 @@
               <path d="M100 72c2 15 12 25 28 28-16 3-26 13-28 28-2-15-12-25-28-28 16-3 26-13 28-28Z" fill="currentColor" />
               <circle cx="100" cy="100" r="5" fill="#E8623F" />
             </svg>
+
+            <aside class="cta-reviews reveal" aria-label="Traveler reviews">
+              <div class="cta-reviews__head">
+                <div>
+                  <p class="cta-reviews__label">Traveler reviews</p>
+                  <p class="cta-reviews__score">
+                    <strong>4.9</strong><span>/ 5</span>
+                    <span class="cta-reviews__stars" role="img" aria-label="Rated 4.9 out of 5 stars">
+                      <svg class="icon" aria-hidden="true"><use href="#icon-star" /></svg><svg class="icon" aria-hidden="true"><use href="#icon-star" /></svg><svg class="icon" aria-hidden="true"><use href="#icon-star" /></svg><svg class="icon" aria-hidden="true"><use href="#icon-star" /></svg><svg class="icon" aria-hidden="true"><use href="#icon-star" /></svg>
+                    </span>
+                  </p>
+                  <p class="cta-reviews__meta">From 880+ reviews on our Nepal trips</p>
+                </div>
+              </div>
+              <div class="cta-reviews__window" id="review-rail" tabindex="0" role="region" aria-label="Traveler reviews. Scrolls automatically. Hover or focus to pause.">
+                <ul class="cta-reviews__track" id="review-track"></ul>
+              </div>
+            </aside>
           </div>
         </div>
       </section>
@@ -410,7 +390,7 @@
         </div>
 
         <div class="footer__bottom">
-          <span>© 2026 Vaishali Holidays. Frontend demo — no real bookings are made.</span>
+          <span>© 2026 Vaishali Holidays. Booking requests are saved for our team and sent to WhatsApp. No online payment.</span>
           <span>Made in Nepal, for Nepal.</span>
         </div>
       </div>
@@ -423,16 +403,6 @@
           <svg class="icon" aria-hidden="true"><use href="#icon-close" /></svg>
         </button>
         <div id="tour-modal-content"></div>
-      </div>
-    </dialog>
-
-    <!-- PLANNER MODAL -->
-    <dialog class="modal modal--planner" id="planner-modal" aria-labelledby="planner-title">
-      <div class="modal__card modal__card--planner">
-        <button class="modal__close" type="button" data-close-planner aria-label="Close trip planner">
-          <svg class="icon" aria-hidden="true"><use href="#icon-close" /></svg>
-        </button>
-        <div id="planner-content"></div>
       </div>
     </dialog>
 

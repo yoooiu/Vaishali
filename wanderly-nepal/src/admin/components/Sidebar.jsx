@@ -1,4 +1,4 @@
-import { Home, MapPin, Calendar, Mail, Globe, Settings } from "lucide-react";
+import { Home, MapPin, Calendar, Globe, Star, Layers, Tag } from "lucide-react";
 import { cn } from "../lib/utils";
 
 const CAPTION = "text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground";
@@ -19,40 +19,30 @@ function Brand() {
 
 export function Sidebar({ active, counts, connected, apiSource, onInfo, onLogout }) {
   const sourceLabel = !connected
-    ? "Sample data"
+    ? "Offline — using sample data"
     : apiSource === "local"
-      ? "Local SQL Server"
+      ? "Connected to local database"
       : apiSource === "online"
-        ? "Online SQL Server"
-        : "SQL Server";
+        ? "Connected to live database"
+        : "Connected to database";
   const sourceNote = !connected
-    ? "Backend not reachable. Showing sample data."
+    ? "The API did not answer. Numbers below are sample data."
     : apiSource === "local"
-      ? "Using 7RU7H\\SQLServer on this computer."
+      ? "Using the SQL Server database on this computer."
       : apiSource === "online"
-        ? "Using the online database."
-        : "Bookings load from the .NET backend.";
+        ? "Using the live online database."
+        : "Bookings and tours load from the .NET backend.";
+  const statusDot = !connected ? "bg-danger" : "bg-success";
   const mainItems = [
     { key: "overview", label: "Overview", icon: Home, href: "#/overview" },
     { key: "tours", label: "Tours", icon: MapPin, href: "#/tours", count: counts.tours },
+    { key: "categories", label: "Categories", icon: Tag, href: "#/categories", count: counts.categories },
+    { key: "collections", label: "Collections", icon: Layers, href: "#/collections", count: counts.collections },
     { key: "bookings", label: "Bookings", icon: Calendar, href: "#/bookings", count: counts.bookings },
-    {
-      key: "enquiries",
-      label: "Enquiries",
-      icon: Mail,
-      onClick: () => onInfo("The Enquiries page is not part of this demo."),
-    },
+    { key: "reviews", label: "Reviews", icon: Star, href: "#/reviews", count: counts.reviews },
   ];
 
-  const secondaryItems = [
-    { key: "website", label: "Website", icon: Globe, href: "./index.html" },
-    {
-      key: "settings",
-      label: "Settings",
-      icon: Settings,
-      onClick: () => onInfo("The Settings page is not part of this demo."),
-    },
-  ];
+  const secondaryItems = [{ key: "website", label: "Website", icon: Globe, href: "./index.html" }];
 
   function itemClass(key) {
     return cn(
@@ -75,6 +65,11 @@ export function Sidebar({ active, counts, connected, apiSource, onInfo, onLogout
         {item.count !== undefined ? (
           <span className={cn("text-xs font-semibold tracking-[0.08em]", isActive ? "text-primary-foreground" : "text-muted-foreground")}>
             {item.count}
+          </span>
+        ) : null}
+        {item.soon ? (
+          <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            Coming soon
           </span>
         ) : null}
       </>
@@ -110,8 +105,11 @@ export function Sidebar({ active, counts, connected, apiSource, onInfo, onLogout
         <ul className="flex flex-col gap-1">{secondaryItems.map(renderItem)}</ul>
         <div className="flex-1" />
         <div className="rounded-[10px] bg-background p-3">
-          <p className="text-sm font-semibold">{sourceLabel}</p>
-          <p className="text-xs text-muted-foreground">{sourceNote}</p>
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <span className={cn("size-2 shrink-0 rounded-full", statusDot)} aria-hidden="true" />
+            {sourceLabel}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{sourceNote}</p>
         </div>
         <div className="h-px w-full bg-border" />
         <div className="flex items-center gap-2.5 px-1">
@@ -150,7 +148,7 @@ export function Sidebar({ active, counts, connected, apiSource, onInfo, onLogout
           </div>
         </div>
         <nav className="flex items-center gap-1 overflow-x-auto px-3 pb-2" aria-label="Admin pages">
-          {mainItems.slice(0, 3).map((item) => {
+          {mainItems.map((item) => {
             const isActive = active === item.key;
             return (
               <a

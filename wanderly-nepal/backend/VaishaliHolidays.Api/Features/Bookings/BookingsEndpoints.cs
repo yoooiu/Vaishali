@@ -65,5 +65,19 @@ public static class BookingsEndpoints
             return Results.Ok(booking);
         })
             .AddEndpointFilter<AdminOnlyFilter>();
+
+        group.MapDelete("/{id}", async (string id, AppDbContext db) =>
+        {
+            var booking = await db.Bookings.FindAsync(id);
+            if (booking is null)
+            {
+                return Results.NotFound();
+            }
+
+            db.Bookings.Remove(booking);
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        })
+            .AddEndpointFilter<AdminOnlyFilter>();
     }
 }

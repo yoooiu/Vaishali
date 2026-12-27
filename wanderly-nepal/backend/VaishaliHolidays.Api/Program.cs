@@ -3,6 +3,8 @@ using Microsoft.Extensions.FileProviders;
 using VaishaliHolidays.Api.Data;
 using VaishaliHolidays.Api.Features.Admin;
 using VaishaliHolidays.Api.Features.Bookings;
+using VaishaliHolidays.Api.Features.Collections;
+using VaishaliHolidays.Api.Features.Reviews;
 using VaishaliHolidays.Api.Features.Tours;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -37,6 +39,7 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
     BookingSeed.Seed(db);
     TourSeed.Seed(db);
+    CollectionSeed.Seed(db);
 }
 
 app.Use(async (context, next) =>
@@ -62,5 +65,7 @@ app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 app.MapAdminAuthEndpoints();
 app.MapBookingsEndpoints();
 app.MapToursEndpoints();
+app.MapReviewsEndpoints();
+app.MapCollectionsEndpoints();
 
 app.Run();

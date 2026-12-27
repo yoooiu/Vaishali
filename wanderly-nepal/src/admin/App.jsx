@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CATEGORIES, sampleBookings, sampleTours } from "./data";
-import { adminLogin, adminLogout, createTour, fetchBookings, fetchTours, resolveApi, updateBookingStatus, updateTour, uploadTourImage } from "./api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CATEGORIES, sampleBookings, sampleReviews, sampleTours } from "./data";
+import { adminLogin, adminLogout, approveReview, createCollection, createTour, deleteBooking, deleteCollection, deleteReview, fetchBookings, fetchCollections, fetchReviews, fetchTours, hideReview, resolveApi, updateBookingStatus, updateCollection, updateTour, uploadTourImage } from "./api";
 import { Sidebar } from "./components/Sidebar";
 import { Overview } from "./pages/Overview";
 import { Bookings } from "./pages/Bookings";
+import { Reviews } from "./pages/Reviews";
 import { TourDetails } from "./pages/TourDetails";
 import { Tours } from "./pages/Tours";
 import { EditTour } from "./pages/EditTour";
+import { Collections } from "./pages/Collections";
+import { EditCollection } from "./pages/EditCollection";
+import { Categories } from "./pages/Categories";
 import { Login } from "./pages/Login";
 
 const TOKEN_KEY = "vaishali-admin-token";
@@ -28,12 +32,62 @@ const NEW_TOUR = {
   published: true,
 };
 
+const NEW_COLLECTION = {
+  id: "",
+  name: "",
+  kicker: "Collection · 2 trips",
+  title: "",
+  image: "",
+  imageAlt: "",
+  description: "",
+  bestTime: "",
+  length: "",
+  highlights: [""],
+  published: true,
+};
+const EXTRA_CATEGORIES_KEY = "admin-extra-categories";
+const HIDDEN_CATEGORIES_KEY = "admin-hidden-categories";
+function loadExtraCategories() {
+  try {
+    const raw = localStorage.getItem(EXTRA_CATEGORIES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set();
+    return parsed.filter((item) => {
+      const key = String(item || "").trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  } catch {
+    return [];
+  }
+}
+function loadHiddenCategories() {
+  try {
+    const raw = localStorage.getItem(HIDDEN_CATEGORIES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function parseRoute() {
   const raw = window.location.hash.replace(/^#\/?/, "");
   const parts = raw.split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "bookings") return { name: "bookings" };
+  if (parts[0] === "reviews") return { name: "reviews" };
   if (parts[0] === "tours" && parts[1] === "new") return { name: "new" };
   if (parts[0] === "tours" && !parts[1]) return { name: "tours" };
+  if (parts[0] === "collections" && parts[1] === "new") return { name: "new-collection" };
+  if (parts[0] === "collections" && !parts[1]) return { name: "collections" };
+  if (parts[0] === "categories") return { name: "categories" };
+  if (parts[0] === "collections" && parts[1]) {
+    return parts[2] === "edit"
+      ? { name: "edit-collection", collectionId: parts[1] }
+      : { name: "collection", collectionId: parts[1] };
+  }
   if (parts[0] === "tours" && parts[1]) {
     return parts[2] === "edit"
       ? { name: "edit", tourId: parts[1] }
@@ -56,13 +110,42 @@ export default function App() {
   const [route, setRoute] = useState(parseRoute);
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || "");
   const [loginError, setLoginError] = useState("");
+  const [extraCategories, setExtraCategories] = useState(loadExtraCategories);
+  const [hiddenCategories, setHiddenCategories] = useState(loadHiddenCategories);
   const [tours, setTours] = useState(cloneTours);
+    const categories = useMemo(() => {
+    const byKey = new Map();
+    const add = (item) => {
+      const cleaned = String(item || "").trim();
+      if (!cleaned) return;
+      const key = cleaned.toLowerCase();
+      if (!byKey.has(key)) byKey.set(key, cleaned);
+    };
+    CATEGORIES.forEach(add);
+    tours.forEach((tour) => add(tour.category));
+    extraCategories.forEach(add);
+    const hidden = new Set(hiddenCategories.map((item) => String(item || "").trim().toLowerCase()));
+    return [...byKey.values()].filter((item) => !hidden.has(String(item || "").trim().toLowerCase()));
+  }, [tours, extraCategories, hiddenCategories]);
+  const [collections, setCollections] = useState([]);
   const [bookings, setBookings] = useState(sampleBookings);
+  const [reviews, setReviews] = useState(sampleReviews);
   const [connected, setConnected] = useState(false);
   const [toursConnected, setToursConnected] = useState(false);
+  const [collectionsConnected, setCollectionsConnected] = useState(false);
+  const [reviewsConnected, setReviewsConnected] = useState(false);
   const [toast, setToast] = useState("");
   const [apiSource, setApiSource] = useState("");
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem(TOKEN_KEY)));
   const toastTimer = useRef(null);
+
+  useEffect(() => {
+    localStorage.setItem(EXTRA_CATEGORIES_KEY, JSON.stringify(extraCategories));
+  }, [extraCategories]);
+
+  useEffect(() => {
+    localStorage.setItem(HIDDEN_CATEGORIES_KEY, JSON.stringify(hiddenCategories));
+  }, [hiddenCategories]);
 
   useEffect(() => {
     let alive = true;
@@ -97,20 +180,31 @@ export default function App() {
     setConnected(false);
     setToursConnected(false);
     setBookings(sampleBookings);
+    setReviews(sampleReviews);
     setTours(cloneTours());
+    setCollections([]);
+    setExtraCategories([]);
+    setHiddenCategories([]);
+    localStorage.removeItem(EXTRA_CATEGORIES_KEY);
+    localStorage.removeItem(HIDDEN_CATEGORIES_KEY);
+    setLoading(false);
     setLoginError(message);
   }, []);
 
   const loadData = useCallback(async (authToken) => {
-    const [bookingsResult, toursResult] = await Promise.allSettled([
+    setLoading(true);
+    const [bookingsResult, toursResult, reviewsResult, collectionsResult] = await Promise.allSettled([
       fetchBookings(authToken),
       fetchTours(authToken),
+      fetchReviews(authToken),
+      fetchCollections(authToken),
     ]);
 
     const authFailed = [bookingsResult, toursResult].some(
       (result) => result.status === "rejected" && result.reason?.status === 401
     );
     if (authFailed) {
+      setLoading(false);
       endSession("Your session ended. Log in again.");
       return false;
     }
@@ -129,6 +223,21 @@ export default function App() {
       setToursConnected(false);
     }
 
+    if (reviewsResult.status === "fulfilled") {
+      setReviews(reviewsResult.value);
+      setReviewsConnected(true);
+    } else {
+      setReviewsConnected(false);
+    }
+
+    if (collectionsResult.status === "fulfilled") {
+      setCollections(collectionsResult.value);
+      setCollectionsConnected(true);
+    } else {
+      setCollectionsConnected(false);
+    }
+
+    setLoading(false);
     return true;
   }, [endSession]);
 
@@ -136,12 +245,46 @@ export default function App() {
     if (token) loadData(token);
   }, [token, loadData]);
 
+  const refreshBookings = useCallback(async () => {
+    if (!token) return;
+    try {
+      const list = await fetchBookings(token);
+      setBookings(list);
+      setConnected(true);
+    } catch (error) {
+      if (error.status === 401) {
+        endSession("Your session ended. Log in again.");
+      }
+    }
+  }, [token, endSession]);
+
+  // New bookings made on the home page show up without a manual page reload.
+  useEffect(() => {
+    if (!token) return;
+    const tick = () => {
+      if (document.visibilityState === "visible") refreshBookings();
+    };
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", tick);
+    const timer = window.setInterval(tick, 15000);
+    return () => {
+      window.removeEventListener("focus", tick);
+      document.removeEventListener("visibilitychange", tick);
+      window.clearInterval(timer);
+    };
+  }, [token, refreshBookings]);
+
+  useEffect(() => {
+    if (token && route.name === "bookings") refreshBookings();
+  }, [token, route.name, refreshBookings]);
+
   const handleLogin = useCallback(
     async (username, password) => {
       setLoginError("");
       try {
         const result = await adminLogin(username, password);
         localStorage.setItem(TOKEN_KEY, result.token);
+        setLoading(true);
         setToken(result.token);
         await loadData(result.token);
         return true;
@@ -154,6 +297,7 @@ export default function App() {
   );
 
   const handleLogout = useCallback(async () => {
+    if (!window.confirm("Log out of the admin panel?")) return;
     const current = token;
     endSession("");
     await adminLogout(current);
@@ -161,6 +305,9 @@ export default function App() {
 
   const changeBookingStatus = useCallback(
     async (id, status) => {
+      const booking = bookings.find((item) => item.id === id);
+      const label = booking ? `booking from ${booking.guest}` : "this booking";
+      if (!window.confirm(`Change the status of ${label} to ${status}?`)) return;
       try {
         const updated = await updateBookingStatus(token, id, status);
         setBookings((list) => list.map((booking) => (booking.id === id ? updated : booking)));
@@ -174,7 +321,83 @@ export default function App() {
         showToast(error.message || "Could not update booking.");
       }
     },
-    [showToast, token, endSession]
+    [showToast, token, endSession, bookings]
+  );
+
+  const removeBooking = useCallback(
+    async (id) => {
+      const booking = bookings.find((item) => item.id === id);
+      if (!window.confirm(`Delete the booking from ${booking?.guest ?? "this guest"}?`)) return;
+      try {
+        await deleteBooking(token, id);
+        setBookings((list) => list.filter((item) => item.id !== id));
+        setConnected(true);
+        showToast("Booking deleted.");
+      } catch (error) {
+        if (error.status === 401) {
+          endSession("Your session ended. Log in again.");
+          return;
+        }
+        showToast(error.message || "Could not delete booking.");
+      }
+    },
+    [bookings, token, endSession, showToast]
+  );
+
+  const removeReview = useCallback(
+    async (id) => {
+      const review = reviews.find((item) => item.id === id);
+      if (!window.confirm(`Delete the review from ${review?.name ?? "this guest"}?`)) return;
+      try {
+        await deleteReview(token, id);
+        setReviews((list) => list.filter((item) => item.id !== id));
+        setReviewsConnected(true);
+        showToast("Review deleted.");
+      } catch (error) {
+        if (error.status === 401) {
+          endSession("Your session ended. Log in again.");
+          return;
+        }
+        showToast(error.message || "Could not delete review.");
+      }
+    },
+    [reviews, token, endSession, showToast]
+  );
+
+  const approveReview = useCallback(
+    async (id) => {
+      try {
+        await approveReview(token, id);
+        setReviews((list) => list.map((item) => item.id === id ? { ...item, IsApproved: true } : item));
+        setReviewsConnected(true);
+        showToast("Review approved.");
+      } catch (error) {
+        if (error.status === 401) {
+          endSession("Your session ended. Log in again.");
+          return;
+        }
+        showToast(error.message || "Could not approve review.");
+      }
+    },
+    [token, endSession, showToast]
+  );
+
+  const hideReview = useCallback(
+    async (id) => {
+      try {
+        await hideReview(token, id);
+        setReviews((list) => list.map((item) => item.id === id ? { ...item, IsApproved: false } : item));
+        setReviewsConnected(true);
+        showToast("Review hidden.");
+      } catch (error) {
+        if (error.status === 401) {
+          endSession("Your session ended. Log in again.");
+          return;
+        }
+        showToast(error.message || "Could not hide review.");
+      }
+    },
+    [token, endSession, showToast]
   );
 
   const saveTour = useCallback(
@@ -230,29 +453,147 @@ export default function App() {
     [showToast, token, endSession]
   );
 
+  const saveCollection = useCallback(
+    async (updated) => {
+      try {
+        const saved = await updateCollection(token, updated.id, updated);
+        setCollections((list) => list.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)));
+        setCollectionsConnected(true);
+        showToast("Collection saved. The home page shows this change.");
+      } catch (error) {
+        if (error.status === 401) {
+          endSession("Your session ended. Log in again.");
+          return;
+        }
+        showToast(error.message || "Could not save collection.");
+      }
+    },
+    [showToast, token, endSession]
+  );
+
+  const addCategory = useCallback(
+    (name) => {
+      const cleaned = String(name || "").trim();
+      if (!cleaned) return;
+      const exists = categories.some((item) => String(item || "").trim().toLowerCase() === cleaned.toLowerCase());
+      if (exists) {
+        showToast(`Category "${cleaned}" already exists.`);
+        return;
+      }
+      setExtraCategories((list) => {
+        const filtered = list.filter((item) => String(item || "").trim().toLowerCase() !== cleaned.toLowerCase());
+        return [...filtered, cleaned];
+      });
+      setHiddenCategories((list) => list.filter((item) => String(item || "").trim().toLowerCase() !== cleaned.toLowerCase()));
+      showToast(`Category "${cleaned}" added.`);
+    },
+    [showToast, categories]
+  );
+
+  const removeCategory = useCallback(
+    (name) => {
+      const cleaned = String(name || "").trim();
+      if (!cleaned) return;
+      const usedCount = tours.filter(
+        (tour) => String(tour.category || "").trim().toLowerCase() === cleaned.toLowerCase()
+      ).length;
+      if (usedCount > 0) {
+        showToast(
+          `Cannot remove "${cleaned}": ${usedCount} tour${usedCount === 1 ? "" : "s"} use it. Reassign those tours first.`
+        );
+        return;
+      }
+      setExtraCategories((list) => list.filter((item) => String(item || "").trim().toLowerCase() !== cleaned.toLowerCase()));
+      setHiddenCategories((list) => {
+        const filtered = list.filter((item) => String(item || "").trim().toLowerCase() !== cleaned.toLowerCase());
+        return [...filtered, cleaned];
+      });
+      showToast(`Category "${cleaned}" removed.`);
+    },
+    [showToast, tours]
+  );
+
+  const addCollection = useCallback(
+    async (newCollection) => {
+      try {
+        const saved = await createCollection(token, newCollection);
+        setCollections((list) => [...list, saved]);
+        setCollectionsConnected(true);
+        showToast("Collection created. The home page shows this collection.");
+        window.location.hash = `#/collections`;
+      } catch (error) {
+        if (error.status === 401) {
+          endSession("Your session ended. Log in again.");
+          return;
+        }
+        showToast(error.message || "Could not create collection.");
+      }
+    },
+    [showToast, token, endSession]
+  );
+
+  const removeCollection = useCallback(
+    async (id) => {
+      const collection = collections.find((item) => item.id === id);
+      if (!window.confirm(`Delete the collection “${collection?.name ?? "this collection"}”?`)) return;
+      try {
+        await deleteCollection(token, id);
+        setCollections((list) => list.filter((item) => item.id !== id));
+        setCollectionsConnected(true);
+        showToast("Collection deleted.");
+      } catch (error) {
+        if (error.status === 401) {
+          endSession("Your session ended. Log in again.");
+          return;
+        }
+        showToast(error.message || "Could not delete collection.");
+      }
+    },
+    [collections, token, endSession, showToast]
+  );
+
   if (!token) {
     return <Login onLogin={handleLogin} error={loginError} />;
   }
 
+  if (loading) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-background px-4 text-foreground">
+        <div className="flex flex-col items-center gap-3" role="status" aria-live="polite">
+          <span
+            className="size-8 animate-spin rounded-full border-2 border-border border-t-primary"
+            aria-hidden="true"
+          />
+          <p className="text-sm font-medium text-muted-foreground">Loading tours and bookings…</p>
+        </div>
+      </div>
+    );
+  }
+
   const activeTourId = route.tourId ?? tours[0]?.id;
   const activeTour = tours.find((tour) => tour.id === activeTourId);
+  const activeCollectionId = route.collectionId ?? collections[0]?.id;
+  const activeCollection = collections.find((collection) => collection.id === activeCollectionId);
 
   let activeNav = "overview";
   if (route.name === "bookings") activeNav = "bookings";
-  if (route.name === "tours" || route.name === "tour" || route.name === "edit" || route.name === "new") activeNav = "tours";
+  if (route.name === "reviews") activeNav = "reviews";
+  if (route.name === "tour" || route.name === "edit" || route.name === "new" || route.name === "tours") activeNav = "tours";
+  if (route.name === "collection" || route.name === "edit-collection" || route.name === "new-collection" || route.name === "collections") activeNav = "collections";
+  if (route.name === "categories") activeNav = "categories";
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground lg:flex-row">
       <Sidebar
         active={activeNav}
-        counts={{ tours: tours.length, bookings: bookings.length }}
+        counts={{ tours: tours.length, collections: collections.length, categories: categories.length, bookings: bookings.length, reviews: reviews.length }}
         connected={connected}
         apiSource={apiSource}
         onInfo={showToast}
         onLogout={handleLogout}
       />
 
-      <main className="flex min-h-screen min-w-0 flex-1 flex-col">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         {route.name === "overview" ? (
           <Overview tours={tours} bookings={bookings} connected={connected} onInfo={showToast} />
         ) : null}
@@ -263,12 +604,60 @@ export default function App() {
             bookings={bookings}
             connected={connected}
             onStatusChange={changeBookingStatus}
+            onDelete={removeBooking}
             onInfo={showToast}
           />
         ) : null}
 
-        {route.name === "tours" ? (
-          <Tours tours={tours} bookings={bookings} connected={connected} onInfo={showToast} />
+        {route.name === "reviews" ? (
+          <Reviews
+            reviews={reviews}
+            connected={reviewsConnected}
+            onDelete={removeReview}
+            onApprove={approveReview}
+            onHide={hideReview}
+          />
+        ) : null}
+
+        {route.name === "tours" ? <Tours tours={tours} bookings={bookings} connected={toursConnected} /> : null}
+
+        {route.name === "collections" ? (
+          <Collections collections={collections} connected={collectionsConnected} onDelete={removeCollection} />
+        ) : null}
+
+        {route.name === "categories" ? (
+          <Categories
+            categories={categories}
+            extraCategories={extraCategories}
+            onAdd={addCategory}
+            onRemove={removeCategory}
+            connected={toursConnected}
+          />
+        ) : null}
+
+        {route.name === "new-collection" ? (
+          <EditCollection
+            key="new-collection"
+            mode="new"
+            collection={NEW_COLLECTION}
+            categories={categories}
+            connected={collectionsConnected}
+            onSave={addCollection}
+            onUpload={uploadImage}
+            onInfo={showToast}
+          />
+        ) : null}
+
+        {(route.name === "edit-collection" || route.name === "collection") && activeCollection ? (
+          <EditCollection
+            key={activeCollection.id}
+            collection={activeCollection}
+            categories={categories}
+            connected={collectionsConnected}
+            onSave={saveCollection}
+            onUpload={uploadImage}
+            onInfo={showToast}
+          />
         ) : null}
 
         {route.name === "tour" ? <TourDetails tour={activeTour} bookings={bookings} /> : null}
@@ -278,8 +667,9 @@ export default function App() {
             key="new"
             mode="new"
             tour={NEW_TOUR}
-            categories={CATEGORIES}
+            categories={categories}
             connected={toursConnected}
+            onAddCategory={addCategory}
             onSave={addTour}
             onUpload={uploadImage}
             onInfo={showToast}
@@ -290,14 +680,14 @@ export default function App() {
           <EditTour
             key={activeTour.id}
             tour={activeTour}
-            categories={CATEGORIES}
+            categories={categories}
             connected={toursConnected}
             onSave={saveTour}
             onUpload={uploadImage}
             onInfo={showToast}
           />
         ) : null}
-      </main>
+      </div>
 
       {toast ? (
         <div

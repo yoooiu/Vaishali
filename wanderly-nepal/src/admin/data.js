@@ -234,6 +234,63 @@ export const sampleBookings = [
   { id: "b12", guest: "Arjun Basnet", tourId: "pokhara-lakeside", departure: "Feb 6, 2027", guests: 4, total: 74000, status: "cancelled" },
 ];
 
+export const sampleReviews = [
+  {
+    id: "r1",
+    name: "Sujan Rai",
+    tour: "Ghorepani Poon Hill Trek",
+    rating: 5,
+    text: "I booked solo and came home with ten new friends. Poon Hill at sunrise made me cry a little.",
+    createdAt: "2026-12-18T08:12:00Z",
+    IsApproved: true,
+  },
+  {
+    id: "r2",
+    name: "Priya Shrestha",
+    tour: "Ilam Tea Hills Retreat",
+    rating: 5,
+    text: "Four days without a single deadline. I learned to pluck tea and slept like a baby in the hills.",
+    createdAt: "2026-12-12T11:40:00Z",
+    IsApproved: true,
+  },
+  {
+    id: "r3",
+    name: "Anish & Kiran",
+    tour: "Chitwan Jungle Escape",
+    rating: 5,
+    text: "We saw a rhino on our first morning. Our kids still talk about the canoe ride and the Tharu dance.",
+    createdAt: "2026-12-05T06:25:00Z",
+    IsApproved: true,
+  },
+  {
+    id: "r4",
+    name: "Sita Gurung",
+    tour: "Pokhara Lakeside & Sunrise",
+    rating: 5,
+    text: "Sunrise at Sarangkot was worth the early alarm. The lakeside hotel and the slow boat ride were perfect.",
+    createdAt: "2026-11-27T15:05:00Z",
+    IsApproved: true,
+  },
+  {
+    id: "r5",
+    name: "Daniel Weber",
+    tour: "Everest Base Camp Trek",
+    rating: 5,
+    text: "Our guide checked on us every evening and set a calm pace. Standing at Base Camp felt unreal.",
+    createdAt: "2026-11-19T09:30:00Z",
+    IsApproved: true,
+  },
+  {
+    id: "r6",
+    name: "Maya Tamang",
+    tour: "Lumbini & Palpa Heritage Trail",
+    rating: 4,
+    text: "A gentle trip that my parents could enjoy too. The Thakali dinner in Palpa was the highlight.",
+    createdAt: "2026-11-08T13:15:00Z",
+    IsApproved: true,
+  },
+];
+
 export const CATEGORIES = [...new Set(sampleTours.map((tour) => tour.category))];
 
 export const TOUR_IMAGE_OPTIONS = [

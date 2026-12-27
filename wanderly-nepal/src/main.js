@@ -276,7 +276,17 @@ let tours = [
   },
 ];
 
-const CATEGORIES = ['Mountain escapes', 'Culture & heritage', 'Wild adventures', 'Slow escapes'];
+const BASE_CATEGORIES = ['Mountain escapes', 'Culture & heritage', 'Wild adventures', 'Slow escapes'];
+function allCategories() {
+  const set = new Set(BASE_CATEGORIES);
+  for (const tour of tours) {
+    if (tour.category) set.add(tour.category);
+  }
+  for (const collection of collections) {
+    if (collection.name) set.add(collection.name);
+  }
+  return [...set];
+}
 const MONTH_NAMES = [
   'January',
   'February',
@@ -291,7 +301,7 @@ const MONTH_NAMES = [
   'November',
   'December',
 ];
-const collections = [
+let collections = [
   {
     name: 'Mountain escapes',
     kicker: 'Collection · 2 trips',
@@ -423,15 +433,15 @@ const searchForm = document.getElementById('search-form');
 const searchDestination = document.getElementById('search-destination');
 const searchStyle = document.getElementById('search-style');
 const searchMonth = document.getElementById('search-month');
-const newsletterForm = document.getElementById('newsletter-form');
-const newsletterNote = document.getElementById('newsletter-note');
+const reviewForm = document.getElementById('review-form');
+const reviewTourSelect = document.getElementById('review-tour');
+const reviewNote = document.getElementById('review-note');
 const toast = document.getElementById('toast');
+const dataNotice = document.getElementById('data-notice');
 
 const tourModal = document.getElementById('tour-modal');
 const tourModalCard = document.getElementById('tour-modal-card');
 const tourModalContent = document.getElementById('tour-modal-content');
-const plannerModal = document.getElementById('planner-modal');
-const plannerContent = document.getElementById('planner-content');
 
 /* ---------- Toast ---------- */
 let toastTimer;
@@ -445,6 +455,10 @@ function showToast(message) {
 /* ---------- Saved trips ---------- */
 function updateSavedUI() {
   if (savedCount) savedCount.textContent = String(state.saved.size);
+  if (savedBtn) {
+    savedBtn.dataset.tooltip =
+      state.saved.size === 0 ? 'View saved trips' : `View saved trips (${state.saved.size})`;
+  }
   if (savedBtn) {
     savedBtn.setAttribute(
       'aria-label',
@@ -489,7 +503,7 @@ function getFilteredTours() {
 
   return tours.filter((tour) => {
     if (state.savedOnly && !state.saved.has(tour.id)) return false;
-    if (!state.savedOnly && state.category !== 'all' && tour.category !== state.category) return false;
+    if (!state.savedOnly && state.category !== 'all' && String(tour.category || '').trim().toLowerCase() !== String(state.category || '').trim().toLowerCase()) return false;
     if (query && !tour.searchText.includes(query)) return false;
     if (month && !tour.months.includes(month)) return false;
     return true;
@@ -497,13 +511,14 @@ function getFilteredTours() {
 }
 
 function renderFilters() {
+  const categories = allCategories();
   const counts = {};
-  for (const category of CATEGORIES) {
+  for (const category of categories) {
     counts[category] = tours.filter((tour) => tour.category === category).length;
   }
 
   const items = [{ key: 'all', label: 'All tours', count: tours.length }];
-  for (const category of CATEGORIES) {
+  for (const category of categories) {
     items.push({ key: category, label: category, count: counts[category] });
   }
   if (state.saved.size > 0 || state.savedOnly) {
@@ -525,14 +540,14 @@ function renderFilters() {
 }
 
 function responsiveImage(item, sizes, loading = '') {
-  return `<img src="${item.image}" srcset="${item.image} 600w, ${item.imageLarge} 800w" sizes="${sizes}" width="${item.imageW}" height="${item.imageH}" alt="${escapeHTML(item.imageAlt)}"${loading ? ` loading="${loading}"` : ''} decoding="async" />`;
+  return `<img src="${item.image}" srcset="${item.image} 600w, ${item.imageLarge} 800w" sizes="${sizes}" width="${item.imageW}" height="${item.imageH}" alt="${escapeHTML(item.imageAlt)}"${loading ? ` loading="${loading}"` : ''} decoding="async" onerror="this.classList.add('is-broken')" />`;
 }
 
 function tourCardTemplate(tour, index) {
   const isSaved = state.saved.has(tour.id);
 
   return `
-    <article class="tour-card" style="--card-index: ${index}">
+    <article class="tour-card" style="--card-index: ${index}" data-tour-id="${tour.id}">
       <div class="tour-card__media">
         ${responsiveImage(tour, '(max-width: 680px) 92vw, (max-width: 1080px) 46vw, 430px', 'lazy')}
         <button
@@ -557,15 +572,11 @@ function tourCardTemplate(tour, index) {
         </h3>
         <p class="tour-card__summary">${escapeHTML(tour.summary)}</p>
         <div class="tour-card__footer">
-          <span class="tour-card__rating" aria-label="Rated ${tour.rating} out of 5 from ${tour.reviews} reviews">
-            ${icon('star')}
-            ${tour.rating.toFixed(1)}
-            <span>(${tour.reviews})</span>
-          </span>
           <span class="tour-card__price">
             <span>From</span>
             <strong>${formatPrice(tour.price)}</strong><small>/ person</small>
           </span>
+          ${state.savedOnly ? `<button class="tour-card__remove" type="button" data-save="${tour.id}">Remove from saved</button>` : ''}
         </div>
       </div>
     </article>
@@ -582,6 +593,22 @@ function renderTours() {
   emptyState.hidden = filtered.length > 0;
   window.requestAnimationFrame(updateTourNav);
   clearFiltersBtn.hidden = !active;
+
+  const emptyTitle = emptyState.querySelector('h3');
+  const emptyText = emptyState.querySelector('p');
+  if (emptyTitle && emptyText) {
+    if (state.savedOnly) {
+      emptyTitle.textContent = state.saved.size === 0 ? 'No saved trips yet.' : 'No saved trips match these filters.';
+      emptyText.textContent =
+        state.saved.size === 0
+          ? 'Tap the heart on any tour to keep it here for later.'
+          : 'Reset the filters to see all of your saved trips.';
+    } else {
+      emptyTitle.textContent = 'No trips match that mix — yet.';
+      emptyText.textContent = 'Try another month or a different style. The map is wide.';
+    }
+    emptyResetBtn.textContent = state.savedOnly ? 'Explore all tours' : 'Reset all filters';
+  }
 
   if (filtered.length === 0) {
     resultsCount.textContent = state.savedOnly && state.saved.size === 0
@@ -601,7 +628,7 @@ function renderTours() {
   if (state.savedOnly) details.push('saved trips');
   if (!state.savedOnly && state.category !== 'all') details.push(state.category);
 
-  resultsCount.textContent = `Showing ${filtered.length} of ${tours.length} journeys · ${details.join(' · ')}`;
+  resultsCount.textContent = `Showing ${filtered.length} of ${tours.length} journeys · Active filters: ${details.join(' · ')}`;
 }
 
 function resetFilters() {
@@ -631,10 +658,6 @@ function applyCategory(category) {
 }
 
 function showSavedTours() {
-  if (state.saved.size === 0) {
-    showToast('No saved trips yet. Tap a heart on any tour to save it.');
-    return;
-  }
   state.savedOnly = true;
   state.category = 'all';
   state.location = '';
@@ -669,10 +692,10 @@ function tourDetailTemplate(tour) {
           ${tour.highlights.map((item) => `<li>${icon('check')}<span>${escapeHTML(item)}</span></li>`).join('')}
         </ul>
 
-        <h3 class="tour-detail__section-title">What’s included</h3>
+        ${tour.included.length ? `<h3 class="tour-detail__section-title">What’s included</h3>
         <ul class="tour-chips">
           ${tour.included.map((item) => `<li>${escapeHTML(item)}</li>`).join('')}
-        </ul>
+        </ul>` : ''}
 
         <div class="tour-detail__footer">
           <div class="tour-detail__price">
@@ -699,25 +722,29 @@ function bookingTemplate(tour) {
         <strong>${escapeHTML(tour.title)}</strong> · ${tour.days} days · from ${formatPrice(tour.price)} per person
       </p>
 
-      <form class="form-grid" id="booking-form">
+      <form class="form-grid" id="booking-form" novalidate>
         <label class="form-field">
           <span>Full name</span>
-          <input type="text" name="name" placeholder="Sita Sharma" autocomplete="name" required />
+          <input type="text" name="name" placeholder="Sita Sharma" autocomplete="name" required aria-describedby="booking-name-error" />
+          <span class="form-error" id="booking-name-error" data-error-for="name" role="alert" hidden></span>
         </label>
         <label class="form-field">
           <span>Email address</span>
-          <input type="email" name="email" placeholder="sita@example.com" autocomplete="email" required />
+          <input type="email" name="email" placeholder="sita@example.com" autocomplete="email" required aria-describedby="booking-email-error" />
+          <span class="form-error" id="booking-email-error" data-error-for="email" role="alert" hidden></span>
         </label>
         <label class="form-field">
           <span>Phone / WhatsApp</span>
-          <input type="tel" name="phone" placeholder="+977 98XXXXXXXX" autocomplete="tel" required />
+          <input type="tel" name="phone" placeholder="+977 98XXXXXXXX" autocomplete="tel" required aria-describedby="booking-phone-error" />
+          <span class="form-error" id="booking-phone-error" data-error-for="phone" role="alert" hidden></span>
         </label>
         <div class="form-row">
           <label class="form-field">
             <span>Departure</span>
-            <select name="departure" required>
+            <select name="departure" required aria-describedby="booking-departure-error">
               ${tour.departures.map((date) => `<option value="${escapeHTML(date)}">${escapeHTML(date)}</option>`).join('')}
             </select>
+            <span class="form-error" id="booking-departure-error" data-error-for="departure" role="alert" hidden></span>
           </label>
           <label class="form-field">
             <span>Travelers</span>
@@ -730,7 +757,7 @@ function bookingTemplate(tour) {
           <span>Trip estimate · <span data-travelers-label>2 travelers</span></span>
           <strong data-total>${formatPrice(tour.price * 2)}</strong>
         </p>
-        <p class="form-note"><strong>Demo only.</strong> No payment is taken. Your booking is saved and WhatsApp opens with your details.</p>
+        <p class="form-note"><strong>Before you send:</strong> WhatsApp will open in a new tab with your booking details. We also save your request for our team so we can confirm it. No payment is taken here.</p>
         <button class="btn btn--accent btn--wide" type="submit">
           Request reservation
           ${icon('arrow')}
@@ -796,9 +823,11 @@ function bookingWhatsAppUrl(message) {
   return `https://wa.me/9779841161837?text=${encodeURIComponent(message)}`;
 }
 
-function bookingSuccessTemplate(tour, data) {
+function bookingSuccessTemplate(tour, data, result = { saved: true, waOpened: true }) {
   const firstName = (data.name || 'traveler').trim().split(/\s+/)[0] || 'traveler';
   const message = bookingMessage(tour, data);
+  const saved = result.saved !== false;
+  const waOpened = result.waOpened !== false;
 
   return `
     <div class="booking-success">
@@ -806,14 +835,25 @@ function bookingSuccessTemplate(tour, data) {
       <p class="eyebrow eyebrow--num" data-num="02">Booking request ready</p>
       <h2 id="tour-modal-title">You’re on the list, ${escapeHTML(firstName)}!</h2>
       <p>
-        We’ve saved your request for <strong>${escapeHTML(tour.title)}</strong>. WhatsApp opens with this message so we can confirm your booking. No payment is taken here.
+        Your request for <strong>${escapeHTML(tour.title)}</strong> is ready. No payment is taken here.
       </p>
+      <p class="booking-status ${saved ? 'is-ok' : 'is-warn'}" role="status">
+        ${saved
+          ? 'Your booking request is saved for our team.'
+          : 'We could not save your request to the server right now (the API is not available). You can still send the same details on WhatsApp.'}
+      </p>
+      ${waOpened
+        ? '<p class="booking-status is-ok">WhatsApp opened in a new tab with this message.</p>'
+        : '<p class="booking-status is-warn">WhatsApp did not open automatically. Use “Open WhatsApp” below, or copy the message and send it to us.</p>'}
       <pre class="booking-message" aria-label="WhatsApp booking message">${escapeHTML(message)}</pre>
       <div class="booking-success__actions">
         <a class="btn btn--accent" href="${bookingWhatsAppUrl(message)}" target="_blank" rel="noopener">
           Open WhatsApp
           ${icon('arrow')}
         </a>
+        <button class="btn btn--quiet" type="button" data-copy-message>
+          Copy message
+        </button>
         <button class="btn btn--quiet" type="button" data-close-modal>
           Back to exploring
         </button>
@@ -835,7 +875,7 @@ function openTour(id) {
 
 /* ---------- Collection modal ---------- */
 function collectionTemplate(collection) {
-  const trips = tours.filter((tour) => tour.category === collection.name);
+  const trips = tours.filter((tour) => String(tour.category || '').trim().toLowerCase() === String(collection.name || '').trim().toLowerCase());
   const prices = trips.map((tour) => tour.price);
   const fromPrice = prices.length ? Math.min(...prices) : 0;
 
@@ -896,7 +936,7 @@ function collectionTemplate(collection) {
 }
 
 function openCollection(name) {
-  const collection = collections.find((item) => item.name === name);
+  const collection = collections.find((item) => String(item.name || '').trim().toLowerCase() === String(name || '').trim().toLowerCase());
   if (!collection) {
     applyCategory(name);
     return;
@@ -909,6 +949,49 @@ function openCollection(name) {
   tourModalCard.scrollTop = 0;
 }
 
+function renderCollections() {
+  const grid = document.getElementById('collections-grid');
+  if (!grid) return;
+  grid.innerHTML = collections
+    .filter((collection) => collection.published !== false)
+    .map((collection, index) => {
+      const trips = tours.filter((tour) => String(tour.category || '').trim().toLowerCase() === String(collection.name || '').trim().toLowerCase());
+      const count = trips.length;
+      const delay = index * 90;
+      return `
+        <button class="collection reveal" type="button" data-collection="${escapeHTML(collection.name)}" aria-label="See ${escapeHTML(collection.name)} tours" style="--reveal-delay: ${delay}ms">
+          <img
+            src="${escapeHTML(collection.image)}"
+            srcset="${escapeHTML(collection.image)} 600w, ${escapeHTML(collection.imageLarge || collection.image)} 800w"
+            sizes="(max-width: 680px) 78vw, (max-width: 1024px) 46vw, 425px"
+            alt="${escapeHTML(collection.imageAlt)}"
+            width="${collection.imageW || 800}"
+            height="${collection.imageH || 533}"
+            loading="lazy"
+            decoding="async"
+          />
+          <span class="collection__tag">${escapeHTML(collection.name).toUpperCase()}</span>
+          <span class="collection__index" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
+          <span class="collection__content">
+            <span class="collection__count">${count} trip${count === 1 ? '' : 's'}</span>
+            <span class="collection__title">${collection.title}</span>
+            <span class="collection__link">
+              Explore collection
+              <span class="collection__arrow"><svg class="icon" aria-hidden="true"><use href="#icon-arrow"></use></svg></span>
+            </span>
+          </span>
+        </button>
+      `;
+    })
+    .join('');
+
+  grid.querySelectorAll('[data-collection]').forEach((button) => {
+    button.addEventListener('click', () => {
+      openCollection(button.dataset.collection);
+    });
+  });
+}
+
 function showBookingView(tour) {
   tourModalCard.classList.add('modal__card--compact');
   tourModalContent.innerHTML = bookingTemplate(tour);
@@ -916,99 +999,16 @@ function showBookingView(tour) {
   tourModalContent.querySelector('input')?.focus();
 }
 
-function showBookingSuccess(tour, data) {
+function showBookingSuccess(tour, data, result) {
   tourModalCard.classList.add('modal__card--compact');
-  tourModalContent.innerHTML = bookingSuccessTemplate(tour, data);
+  tourModalContent.innerHTML = bookingSuccessTemplate(tour, data, result);
   tourModalCard.scrollTop = 0;
   tourModalContent.querySelector('[data-close-modal]')?.focus();
 }
 
-function openPlanner() {
-  plannerContent.innerHTML = plannerFormTemplate();
-  plannerModal.showModal();
-  const card = plannerModal.querySelector('.modal__card');
-  if (card) card.scrollTop = 0;
-  plannerContent.querySelector('input')?.focus();
-}
 
-/* ---------- Planner modal ---------- */
-function plannerFormTemplate() {
-  const monthOptions = MONTH_NAMES.map(
-    (month, index) => `<option value="${month}"${index === 4 ? ' selected' : ''}>${month} 2027</option>`
-  ).join('');
-  const destinationOptions = tours
-    .map((tour) => `<option value="${escapeHTML(tour.location)}">${escapeHTML(tour.location)}</option>`)
-    .join('');
 
-  return `
-    <div class="planner-view">
-      <p class="eyebrow eyebrow--num" data-num="01">Tailor-made Nepal trips</p>
-      <h2 id="planner-title">Let’s plan your <em>next story.</em></h2>
-      <p class="planner-view__lead">
-        Tell us how you like to travel. A real Vaishali Holidays planner would reply within one working day with ideas for your trip inside Nepal.
-      </p>
 
-      <form class="form-grid" id="planner-form">
-        <label class="form-field">
-          <span>Your name</span>
-          <input type="text" name="name" placeholder="Sita Sharma" autocomplete="name" required />
-        </label>
-        <label class="form-field">
-          <span>Email address</span>
-          <input type="email" name="email" placeholder="sita@example.com" autocomplete="email" required />
-        </label>
-        <label class="form-field">
-          <span>Where would you like to go?</span>
-          <select name="destination" required>
-            <option value="" disabled selected>Pick a place, or let us surprise you</option>
-            <option value="somewhere new in Nepal">Surprise me — somewhere new in Nepal</option>
-            ${destinationOptions}
-          </select>
-        </label>
-        <div class="form-row">
-          <label class="form-field">
-            <span>Roughly when?</span>
-            <select name="month" required>${monthOptions}</select>
-          </label>
-          <label class="form-field">
-            <span>Who’s coming?</span>
-            <select name="travelers" required>
-              <option value="1 traveler">Just me</option>
-              <option value="2 travelers" selected>Two of us</option>
-              <option value="3–4 travelers">3–4 travelers</option>
-              <option value="5+ travelers">5 or more</option>
-            </select>
-          </label>
-        </div>
-        <p class="form-note"><strong>Demo only.</strong> This form does not send data anywhere. It is here to show the planning flow.</p>
-        <button class="btn btn--accent btn--wide" type="submit">
-          Send my trip idea
-          ${icon('arrow')}
-        </button>
-      </form>
-    </div>
-  `;
-}
-
-function plannerSuccessTemplate(data) {
-  const firstName = (data.name || 'traveler').trim().split(/\s+/)[0] || 'traveler';
-
-  return `
-    <div class="planner-success">
-      <span class="success-icon">${icon('check')}</span>
-      <p class="eyebrow eyebrow--num" data-num="02">Idea noted</p>
-      <h2 id="planner-title">Lovely choice, ${escapeHTML(firstName)}.</h2>
-      <p>
-        A trip to <strong>${escapeHTML(data.destination)}</strong> in <strong>${escapeHTML(data.month)} 2027</strong> for <strong>${escapeHTML(data.travelers)}</strong> sounds like a very good plan.
-        This is a demo, so nothing was sent — in a live site, your Nepal planner would reply within one working day.
-      </p>
-      <button class="btn btn--accent" type="button" id="planner-again">
-        Plan another trip
-        ${icon('arrow')}
-      </button>
-    </div>
-  `;
-}
 
 /* ---------- Event wiring ---------- */
 navToggle.addEventListener('click', () => {
@@ -1111,7 +1111,13 @@ tourGrid.addEventListener('click', (event) => {
   }
 
   const openBtn = event.target.closest('[data-open-tour]');
-  if (openBtn) openTour(openBtn.dataset.openTour);
+  if (openBtn) {
+    openTour(openBtn.dataset.openTour);
+    return;
+  }
+
+  const card = event.target.closest('.tour-card');
+  if (card && !event.target.closest('button, a')) openTour(card.dataset.tourId);
 });
 
 /* Filter pills */
@@ -1165,6 +1171,16 @@ tourModalCard.addEventListener('click', (event) => {
     return;
   }
 
+  const copyBtn = event.target.closest('[data-copy-message]');
+  if (copyBtn) {
+    const message = tourModalContent.querySelector('.booking-message')?.textContent || '';
+    copyText(message).then((ok) => {
+      copyBtn.textContent = ok ? 'Copied!' : 'Copy failed';
+      showToast(ok ? 'Booking message copied.' : 'Could not copy. Select the message text and copy it.');
+    });
+    return;
+  }
+
   const tripBtn = event.target.closest('[data-open-tour]');
   if (tripBtn) {
     openTour(tripBtn.dataset.openTour);
@@ -1194,53 +1210,156 @@ tourModalCard.addEventListener('click', (event) => {
   }
 });
 
+tourModalContent.addEventListener('input', (event) => {
+  const field = event.target;
+  if (!field.name) return;
+  const errorEl = tourModalContent.querySelector(`[data-error-for="${field.name}"]`);
+  if (errorEl) {
+    errorEl.hidden = true;
+    errorEl.textContent = '';
+    field.setAttribute('aria-invalid', 'false');
+  }
+});
+
 tourModalContent.addEventListener('change', (event) => {
-  if (event.target.name !== 'travelers') return;
+  const field = event.target;
+  if (!field.name) return;
+  if (field.name !== 'travelers') {
+    const errorEl = tourModalContent.querySelector(`[data-error-for="${field.name}"]`);
+    if (errorEl) {
+      errorEl.hidden = true;
+      errorEl.textContent = '';
+      field.setAttribute('aria-invalid', 'false');
+    }
+    return;
+  }
   const tour = tours.find((item) => item.id === state.activeTour);
   if (!tour) return;
-  const travelers = Number(event.target.value) || 1;
+  const travelers = Math.max(1, Number(field.value) || 1);
   const totalEl = tourModalContent.querySelector('[data-total]');
   const labelEl = tourModalContent.querySelector('[data-travelers-label]');
   if (totalEl) totalEl.textContent = formatPrice(tour.price * travelers);
   if (labelEl) labelEl.textContent = `${travelers} ${travelers === 1 ? 'traveler' : 'travelers'}`;
 });
 
-tourModalContent.addEventListener('submit', (event) => {
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_ALLOWED = /^[+()\-\s0-9]+$/;
+
+function validateBookingForm(form) {
+  const values = Object.fromEntries(new FormData(form).entries());
+  const errors = {};
+  const name = String(values.name || '').trim();
+  const email = String(values.email || '').trim();
+  const phone = String(values.phone || '').trim();
+  const departure = String(values.departure || '').trim();
+
+  if (name.length < 2) errors.name = 'Enter your full name.';
+  if (!EMAIL_PATTERN.test(email)) errors.email = 'Enter a valid email, like sita@example.com.';
+  const digits = phone.replace(/\D/g, '');
+  if (!PHONE_ALLOWED.test(phone) || digits.length < 7 || digits.length > 15) {
+    errors.phone = 'Enter a valid phone number, like +977 98XXXXXXXX.';
+  }
+  if (!departure) errors.departure = 'Choose a departure date.';
+
+  return { values, errors };
+}
+
+function showBookingErrors(form, errors) {
+  form.querySelectorAll('[data-error-for]').forEach((el) => {
+    const message = errors[el.dataset.errorFor] || '';
+    el.textContent = message;
+    el.hidden = !message;
+  });
+  form.querySelectorAll('input, select').forEach((field) => {
+    field.setAttribute('aria-invalid', errors[field.name] ? 'true' : 'false');
+  });
+  const firstInvalid = form.querySelector('[aria-invalid="true"]');
+  if (firstInvalid) firstInvalid.focus();
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* Use the fallback below. */
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+let bookingSubmitting = false;
+
+tourModalContent.addEventListener('submit', async (event) => {
   if (event.target.id !== 'booking-form') return;
   event.preventDefault();
+  if (bookingSubmitting) return;
 
   const tour = tours.find((item) => item.id === state.activeTour);
   if (!tour) return;
 
-  const submitBtn = event.target.querySelector('button[type="submit"]');
+  const form = event.target;
+  const { values, errors } = validateBookingForm(form);
+  showBookingErrors(form, errors);
+  if (Object.keys(errors).length) return;
+
+  bookingSubmitting = true;
+  const submitBtn = form.querySelector('button[type="submit"]');
   if (submitBtn) {
-    if (submitBtn.disabled) return;
     submitBtn.disabled = true;
     submitBtn.classList.add('is-loading');
   }
 
-  const data = Object.fromEntries(new FormData(event.target).entries());
-  const travelers = Math.max(1, Number(data.travelers) || 1);
+  const travelers = Math.max(1, Number(values.travelers) || 1);
+  const message = bookingMessage(tour, values);
+  let waOpened = false;
+  try {
+    waOpened = Boolean(window.open(bookingWhatsAppUrl(message), '_blank', 'noopener'));
+  } catch {
+    waOpened = false;
+  }
 
-  window.open(bookingWhatsAppUrl(bookingMessage(tour, data)), '_blank', 'noopener');
+  let saved = false;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const base = await resolveApiBase();
+    const response = await fetch(`${base}/api/bookings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        guest: String(values.name || '').trim(),
+        tourId: tour.id,
+        departure: values.departure,
+        guests: travelers,
+        total: tour.price * travelers,
+      }),
+    });
+    saved = response.ok;
+  } catch {
+    saved = false;
+  } finally {
+    window.clearTimeout(timer);
+  }
 
-  resolveApiBase()
-    .then((base) =>
-      fetch(`${base}/api/bookings`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          guest: (data.name || '').trim(),
-          tourId: tour.id,
-          departure: data.departure,
-          guests: travelers,
-          total: tour.price * travelers,
-        }),
-      })
-    )
-    .catch(() => {});
-
-  window.setTimeout(() => showBookingSuccess(tour, data), 650);
+  bookingSubmitting = false;
+  if (!tourModal.open || state.activeTour !== tour.id) return;
+  showBookingSuccess(tour, values, { saved, waOpened });
 });
 
 tourModal.addEventListener('click', (event) => {
@@ -1253,83 +1372,345 @@ tourModal.addEventListener('close', () => {
   tourModalContent.innerHTML = '';
 });
 
-/* Planner modal */
-document.querySelectorAll('[data-open-planner]').forEach((button) => {
-  button.addEventListener('click', () => {
-    closeMenu();
-    openPlanner();
+/* Postcard club — traveler reviews */
+const REVIEWS = [
+  {
+    name: 'Sujan Rai',
+    tour: 'Ghorepani Poon Hill Trek · 5 days',
+    initials: 'SR',
+    color: '#a8602f',
+    stars: 5,
+    text: 'I booked solo and came home with ten new friends. Poon Hill at sunrise made me cry a little.',
+  },
+  {
+    name: 'Priya Shrestha',
+    tour: 'Ilam Tea Hills Retreat · 4 days',
+    initials: 'PS',
+    color: '#2f7d72',
+    stars: 5,
+    text: 'Four days without a single deadline. I learned to pluck tea and slept like a baby in the hills.',
+  },
+  {
+    name: 'Anish & Kiran',
+    tour: 'Chitwan Jungle Escape · 3 days',
+    initials: 'AK',
+    color: '#56709a',
+    stars: 5,
+    text: 'We saw a rhino on our first morning. Our kids still talk about the canoe ride and the Tharu dance.',
+  },
+  {
+    name: 'Sita Gurung',
+    tour: 'Pokhara Lakeside & Sunrise · 4 days',
+    initials: 'SG',
+    color: '#9a5b78',
+    stars: 5,
+    text: 'Sunrise at Sarangkot was worth the early alarm. The lakeside hotel and the slow boat ride were perfect.',
+  },
+  {
+    name: 'Daniel Weber',
+    tour: 'Everest Base Camp Trek · 12 days',
+    initials: 'DW',
+    color: '#4a7c59',
+    stars: 5,
+    text: 'Our guide checked on us every evening and set a calm pace. Standing at Base Camp felt unreal.',
+  },
+  {
+    name: 'Maya Tamang',
+    tour: 'Lumbini & Palpa Heritage Trail · 4 days',
+    initials: 'MT',
+    color: '#b0743a',
+    stars: 4,
+    text: 'A gentle trip that my parents could enjoy too. The Thakali dinner in Palpa was the highlight.',
+  },
+];
+
+function reviewCardHTML(review) {
+  const stars = Array.from({ length: review.stars }, () => icon('star')).join('');
+  return `<li class="review-card">
+      <div class="review-card__stars" role="img" aria-label="${review.stars} out of 5 stars">${stars}</div>
+      <p class="review-card__text">“${escapeHTML(review.text)}”</p>
+      <div class="review-card__author">
+        <span class="review-card__avatar" style="background: ${review.color}" aria-hidden="true">${escapeHTML(review.initials)}</span>
+        <span><strong>${escapeHTML(review.name)}</strong><span>${escapeHTML(review.tour)}</span></span>
+      </div>
+    </li>`;
+}
+
+let refreshReviewRail = () => {};
+
+function initReviewRail() {
+  const rail = document.getElementById('review-rail');
+  const track = document.getElementById('review-track');
+  if (!rail || !track || !REVIEWS.length) return;
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const build = () => {
+    const cards = REVIEWS.map(reviewCardHTML);
+    if (reduceMotion.matches) {
+      track.innerHTML = cards.join('');
+      return;
+    }
+    const copy = REVIEWS.map((review) =>
+      reviewCardHTML(review).replace('<li class="review-card">', '<li class="review-card" aria-hidden="true">')
+    );
+    track.innerHTML = [...cards, ...copy].join('');
+  };
+  build();
+
+  let half = 0;
+  const measure = () => {
+    half = reduceMotion.matches ? 0 : track.scrollHeight / 2;
+  };
+  measure();
+  refreshReviewRail = () => {
+    build();
+    measure();
+    rail.scrollTop = 0;
+  };
+  if ('ResizeObserver' in window) new ResizeObserver(measure).observe(track);
+  else window.addEventListener('resize', measure);
+
+  let visible = false;
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        visible = entries.some((entry) => entry.isIntersecting);
+        if (visible) measure();
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(rail);
+  } else {
+    visible = true;
+  }
+
+  let paused = false;
+  let resumeAt = 0;
+  rail.addEventListener('pointerenter', () => {
+    paused = true;
   });
-});
-
-plannerModal.addEventListener('click', (event) => {
-  if (event.target === plannerModal) {
-    plannerModal.close();
-    return;
+  rail.addEventListener('pointerleave', () => {
+    paused = false;
+  });
+  rail.addEventListener('focusin', () => {
+    paused = true;
+  });
+  rail.addEventListener('focusout', () => {
+    paused = false;
+  });
+  const holdForUser = () => {
+    resumeAt = performance.now() + 2600;
+  };
+  rail.addEventListener('wheel', holdForUser, { passive: true });
+  rail.addEventListener('touchstart', holdForUser, { passive: true });
+  rail.addEventListener('touchend', holdForUser, { passive: true });
+  rail.addEventListener('pointerdown', holdForUser);
+  if (reduceMotion.addEventListener) {
+    reduceMotion.addEventListener('change', () => {
+      build();
+      measure();
+      rail.scrollTop = 0;
+    });
   }
 
-  if (event.target.closest('[data-close-planner]')) {
-    plannerModal.close();
-    return;
+  let last = performance.now();
+  const tick = (now) => {
+    const dt = Math.min(now - last, 64);
+    last = now;
+    if (visible && !paused && !reduceMotion.matches && half > 0 && now >= resumeAt) {
+      let next = rail.scrollTop + dt * 0.048;
+      if (next >= half) next -= half;
+      rail.scrollTop = next;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+/* Review form */
+const REVIEW_COLORS = ['#a8602f', '#2f7d72', '#56709a', '#9a5b78', '#4a7c59', '#b0743a'];
+
+function fillReviewTours() {
+  if (!reviewTourSelect) return;
+  const current = reviewTourSelect.value;
+  reviewTourSelect.innerHTML = tours
+    .map((tour) => `<option value="${escapeHTML(tour.title)}">${escapeHTML(tour.title)}</option>`)
+    .join('');
+  if (current) reviewTourSelect.value = current;
+}
+
+function reviewInitials(name) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return 'GU';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+}
+
+function reviewEntry(item, index = 0) {
+  const name = String(item.name || '').trim();
+  return {
+    name,
+    tour: String(item.tour || 'Nepal trip'),
+    initials: reviewInitials(name),
+    color: REVIEW_COLORS[index % REVIEW_COLORS.length],
+    stars: Number(item.rating ?? item.stars) || 5,
+    text: String(item.text || ''),
+    IsApproved: item.IsApproved === true,
+  };
+}
+
+async function loadReviewsFromAPI() {
+  try {
+    const base = await resolveApiBase();
+    const response = await fetch(`${base}/api/reviews`);
+    if (!response.ok) return;
+    const list = await response.json();
+    if (!Array.isArray(list) || !list.length) return;
+    REVIEWS.splice(0, REVIEWS.length, ...list.map((item, index) => reviewEntry(item, index)));
+    refreshReviewRail();
+    // Update the 4.9/5 header to match the real approved reviews
+    updateReviewHeader();
+  } catch {
+    // Keep the built-in reviews when the API is not reachable.
+  }
+}
+
+function updateReviewHeader() {
+  const approved = REVIEWS.filter((r) => r.IsApproved !== false);
+  const avg = approved.length
+    ? (approved.reduce((sum, r) => sum + (r.stars || 5), 0) / approved.length).toFixed(1)
+    : "0.0";
+
+  const headerEl = document.querySelector('.hero__proof-text');
+  if (headerEl) {
+    headerEl.innerHTML = `<strong>${avg} / 5</strong> from ${approved.length}+ happy travelers across Nepal`;
   }
 
-  if (event.target.closest('#planner-again')) {
-    plannerContent.innerHTML = plannerFormTemplate();
-    const card = plannerModal.querySelector('.modal__card');
-    if (card) card.scrollTop = 0;
-    plannerContent.querySelector('input')?.focus();
+  const ctaScore = document.querySelector('.cta-reviews__score strong');
+  if (ctaScore) {
+    ctaScore.textContent = avg;
   }
-});
+}
 
-plannerContent.addEventListener('submit', (event) => {
-  if (event.target.id !== 'planner-form') return;
-  event.preventDefault();
-
-  const submitBtn = event.target.querySelector('button[type="submit"]');
-  if (submitBtn) {
-    if (submitBtn.disabled) return;
-    submitBtn.disabled = true;
-    submitBtn.classList.add('is-loading');
+function showReviewError(field, message) {
+  const error = reviewForm?.querySelector(`[data-error-for="${field}"]`);
+  const input = reviewForm?.querySelector(`[name="${field}"]`);
+  if (error) {
+    error.textContent = message;
+    error.hidden = !message;
   }
+  if (input) {
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
+}
 
-  const data = Object.fromEntries(new FormData(event.target).entries());
-  window.setTimeout(() => {
-    plannerContent.innerHTML = plannerSuccessTemplate(data);
-    const card = plannerModal.querySelector('.modal__card');
-    if (card) card.scrollTop = 0;
-    plannerContent.querySelector('#planner-again')?.focus();
-  }, 650);
-});
+if (reviewForm) {
+  const ratingLabels = [...reviewForm.querySelectorAll('.review-form__stars label')];
+  const paintStars = (value) => {
+    ratingLabels.forEach((label, index) => label.classList.toggle('is-on', index < value));
+  };
+  paintStars(Number(reviewForm.querySelector('input[name="rating"]:checked')?.value) || 5);
 
-plannerModal.addEventListener('close', () => {
-  plannerContent.innerHTML = '';
-});
+  reviewForm.addEventListener('change', (event) => {
+    if (event.target.name === 'rating') paintStars(Number(event.target.value));
+  });
+  ratingLabels.forEach((label) => {
+    label.addEventListener('pointerenter', () => paintStars(Number(label.querySelector('input').value)));
+  });
+  reviewForm.querySelector('.review-form__stars').addEventListener('pointerleave', () => {
+    paintStars(Number(reviewForm.querySelector('input[name="rating"]:checked')?.value) || 5);
+  });
 
-/* Newsletter */
-newsletterForm.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const email = new FormData(event.target).get('email');
-  newsletterNote.textContent = `You’re on the list, ${email}! (Demo only — no email was sent.)`;
-  newsletterForm.reset();
-});
+  reviewForm.addEventListener('input', (event) => {
+    const field = event.target.name;
+    if (field === 'name' || field === 'text') showReviewError(field, '');
+  });
+
+  const reviewSubmit = reviewForm.querySelector('button[type="submit"]');
+
+  reviewForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = new FormData(reviewForm);
+    const name = String(data.get('name') || '').trim();
+    const text = String(data.get('text') || '').trim();
+    let valid = true;
+
+    if (name.length < 2) {
+      showReviewError('name', 'Please enter your name.');
+      valid = false;
+    }
+    if (text.length < 10) {
+      showReviewError('text', 'Please write at least 10 characters.');
+      valid = false;
+    }
+    if (!valid) {
+      reviewForm.querySelector('[aria-invalid="true"]')?.focus();
+      return;
+    }
+
+    const stars = Number(data.get('rating')) || 5;
+    const tour = String(data.get('tour') || 'Nepal trip');
+    if (reviewSubmit) reviewSubmit.disabled = true;
+    if (reviewNote) reviewNote.textContent = 'Posting your review…';
+
+    try {
+      const base = await resolveApiBase();
+      const response = await fetch(`${base}/api/reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, tour, rating: stars, text }),
+      });
+      if (!response.ok) {
+        let message = 'The server did not accept the review.';
+        try {
+          const body = await response.json();
+          if (body?.error) message = body.error;
+        } catch {
+          // Keep the default message when the body is not JSON.
+        }
+        throw new Error(message);
+      }
+
+      reviewForm.reset();
+      showReviewError('name', '');
+      showReviewError('text', '');
+      reviewForm.querySelector('input[name="rating"][value="5"]').checked = true;
+      paintStars(5);
+      if (reviewNote) {
+        reviewNote.textContent = `Thanks, ${name}. Your review is pending approval and will appear after our team reviews it.`;
+      }
+    } catch (error) {
+      if (reviewNote) {
+        reviewNote.textContent = `${error.message || 'Could not send the review.'} Your review was not saved. Please try again.`;
+      }
+    } finally {
+      if (reviewSubmit) reviewSubmit.disabled = false;
+    }
+  });
+}
 
 /* Scroll reveal */
-const revealItems = document.querySelectorAll('.reveal');
-if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          observer.unobserve(entry.target);
+function observeReveals() {
+  const revealItems = document.querySelectorAll('.reveal:not(.is-visible)');
+  if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
         }
-      }
-    },
-    { threshold: 0.12, rootMargin: '0px 0px -36px 0px' }
-  );
-  revealItems.forEach((item) => observer.observe(item));
-} else {
-  revealItems.forEach((item) => item.classList.add('is-visible'));
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -36px 0px' }
+    );
+    revealItems.forEach((item) => observer.observe(item));
+  } else {
+    revealItems.forEach((item) => item.classList.add('is-visible'));
+  }
 }
+observeReveals();
 
 /* Stat counters */
 function initStatCounters() {
@@ -1345,6 +1726,7 @@ function initStatCounters() {
   const animate = (el, info) => {
     const duration = 1100;
     const start = performance.now();
+    el.textContent = `${(0).toFixed(info.decimals)}${info.suffix}`;
     const tick = (now) => {
       const t = Math.min((now - start) / duration, 1);
       const eased = 1 - Math.pow(1 - t, 3);
@@ -1364,37 +1746,77 @@ function initStatCounters() {
         if (info) animate(entry.target, info);
       }
     },
-    { threshold: 0.6 }
+    { threshold: 0.2, rootMargin: '0px 0px -12% 0px' }
   );
 
   counters.forEach((el) => {
     const info = parseValue(el.textContent);
     if (!info) return;
     el.dataset.countTarget = el.textContent.trim();
-    el.textContent = `${(0).toFixed(info.decimals)}${info.suffix}`;
     observer.observe(el);
   });
+}
+
+async function loadCollectionsFromAPI() {
+  try {
+    const base = await resolveApiBase();
+    const response = await fetch(`${base}/api/collections`);
+    if (!response.ok) throw new Error(`Collection API returned ${response.status}`);
+    const list = await response.json();
+    if (!Array.isArray(list)) throw new Error('Collection API returned an invalid list');
+    collections = list.filter((collection) => collection.published !== false);
+    renderCollections();
+    observeReveals();
+  } catch {
+    // Keep the built-in collections when the API is not reachable.
+    renderCollections();
+    observeReveals();
+  }
 }
 
 async function loadToursFromAPI() {
   try {
     const base = await resolveApiBase();
     const response = await fetch(`${base}/api/tours`);
-    if (!response.ok) return;
+    if (!response.ok) throw new Error(`Tour API returned ${response.status}`);
     const list = await response.json();
+    if (!Array.isArray(list)) throw new Error('Tour API returned an invalid list');
     tours = list.filter((tour) => tour.published !== false).map(prepareTour);
+    for (const tour of tours) {
+      tour.searchText = [tour.title, tour.location, tour.category, tour.summary].join(' ').toLowerCase();
+    }
+    fillReviewTours();
     state.saved = new Set([...state.saved].filter((id) => tours.some((tour) => tour.id === id)));
     persistSaved();
     updateSavedUI();
     renderTours();
+    renderCollections();
+    observeReveals();
+    if (dataNotice) dataNotice.hidden = true;
   } catch {
     // Keep the built-in tours when the API is not reachable.
+    if (dataNotice) dataNotice.hidden = false;
   }
 }
 
 /* Init */
+fillReviewTours();
+initReviewRail();
+loadReviewsFromAPI();
+renderCollections();
+observeReveals();
+loadCollectionsFromAPI();
+observeReveals();
 initStatCounters();
 updateSavedUI();
 renderTours();
 updateTourNav();
 loadToursFromAPI();
+
+/* Refresh data when the tab becomes visible again (e.g. after editing in admin). */
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    loadCollectionsFromAPI();
+    loadToursFromAPI();
+  }
+});

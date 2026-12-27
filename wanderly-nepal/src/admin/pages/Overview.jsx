@@ -178,6 +178,7 @@ export function Overview({ tours, bookings, connected, onInfo }) {
             <Button variant="secondary" size="sm" asChild>
               <a href="#/tours">
                 View all tours
+                <span className="sr-only"> (opens the tours list)</span>
               </a>
             </Button>
           </div>
