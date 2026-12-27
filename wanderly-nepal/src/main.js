@@ -540,8 +540,19 @@ function renderFilters() {
 }
 
 function responsiveImage(item, sizes, loading = '') {
-  return `<img src="${item.image}" srcset="${item.image} 600w, ${item.imageLarge} 800w" sizes="${sizes}" width="${item.imageW}" height="${item.imageH}" alt="${escapeHTML(item.imageAlt)}"${loading ? ` loading="${loading}"` : ''} decoding="async" onerror="this.classList.add('is-broken')" />`;
+  return `<img src="${item.image}" srcset="${item.image} 600w, ${item.imageLarge} 800w" sizes="${sizes}" width="${item.imageW}" height="${item.imageH}" alt="${escapeHTML(item.imageAlt)}"${loading ? ` loading="${loading}"` : ''} decoding="async" />`;
 }
+
+// Inline event handlers are blocked by the site CSP, so mark broken images here.
+document.addEventListener(
+  'error',
+  (event) => {
+    if (event.target instanceof HTMLImageElement) {
+      event.target.classList.add('is-broken');
+    }
+  },
+  true
+);
 
 function tourCardTemplate(tour, index) {
   const isSaved = state.saved.has(tour.id);
